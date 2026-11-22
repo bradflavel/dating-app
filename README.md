@@ -1,5 +1,38 @@
 # Dating App (working title)
 
-A full-stack, mobile-first dating web app. It's a portfolio project showing how AI-assisted development can produce a secure, scalable and monetisable product, with every major design decision and tradeoff written down.
+A mobile-first dating web app with swiping, matching, realtime chat, safety tools and a freemium subscription model.
 
-Work happens on `feat/*` branches and lands on `main` through reviewed pull requests.
+**This is a portfolio project about engineering judgement, not hand-typed code.** It's built almost entirely by an AI coding agent working in the cloud, directed and reviewed by me. What it demonstrates:
+
+- **Design decisions and tradeoffs**, written down as [Architecture Decision Records](docs/adr/README.md)
+- **Responsible AI-assisted delivery**: feature branches, reviewed pull requests, CI gates and preview deployments ([ADR 0002](docs/adr/0002-ai-assisted-development-workflow.md))
+- **Security built in from the first commit** ([ADR 0010](docs/adr/0010-security-baseline.md))
+- **A fair, credible monetisation model** ([ADR 0009](docs/adr/0009-payments-and-fair-monetisation.md))
+
+## Stack
+
+| Concern    | Choice                                                             |
+| ---------- | ------------------------------------------------------------------ |
+| App        | Next.js 16 (App Router), TypeScript, Tailwind CSS, installable PWA |
+| Hosting    | Vercel (preview deployment per PR)                                 |
+| Database   | Neon serverless Postgres + PostGIS, Drizzle ORM                    |
+| Auth       | Better Auth                                                        |
+| Photos     | Vercel Blob                                                        |
+| Realtime   | Ably                                                               |
+| Payments   | Stripe (test mode)                                                 |
+| Tests / CI | Vitest, GitHub Actions, Dependabot                                 |
+
+## Status
+
+See the [roadmap](docs/roadmap.md). Currently: **Phase 1 – Foundation**.
+
+## Development
+
+Requires Node 22+.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit tests
+npm run lint && npm run typecheck && npm run build
+```
