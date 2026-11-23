@@ -19,3 +19,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0013](0013-likes-limits-and-monetisation.md)      | Generous like limits, free filters, convenience-only Premium              | Accepted           |
 | [0014](0014-closure-instead-of-ghosting.md)        | Closure instead of ghosting, and better first messages                    | Accepted           |
 | [0015](0015-sensitive-profile-data-and-filters.md) | Deep profile fields and filters, including sensitive data                 | Accepted           |
+| [0016](0016-database-access-and-migrations.md)     | Database access, migrations and database testing                          | Accepted           |

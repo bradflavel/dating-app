@@ -28,7 +28,7 @@ See the [roadmap](docs/roadmap.md). Currently: **Phase 2 – Design**. Design sy
 
 ## Development
 
-Requires Node 22+.
+Requires Node 26 (see `.nvmrc`). Database tests need a Postgres + PostGIS database in `TEST_DATABASE_URL`; see `.env.example`.
 
 ```bash
 npm install
