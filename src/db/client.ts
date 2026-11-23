@@ -1,0 +1,38 @@
+import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { serverEnv } from "@/env";
+import * as schema from "./schema";
+
+/**
+ * Database access for server code (see docs/adr/0016-database-access-and-migrations.md).
+ *
+ * - node-postgres pool over the pooled Neon connection string (PgBouncer).
+ * - attachDatabasePool lets Vercel close idle connections cleanly before a function
+ *   instance is suspended, so connections aren't leaked between invocations.
+ * - Created lazily so importing this module never needs credentials.
+ */
+function createDb() {
+  const pool = new Pool({
+    connectionString: serverEnv().DATABASE_URL,
+    max: 5,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 5_000,
+  });
+  attachDatabasePool(pool);
+  return { db: drizzle({ client: pool, schema, casing: "snake_case" }), pool };
+}
+
+let instance: ReturnType<typeof createDb> | undefined;
+
+export function getDb() {
+  instance ??= createDb();
+  return instance.db;
+}
+
+/** Test helper: close the pool and forget it, so the next getDb() reconnects. */
+export async function resetDbForTests(): Promise<void> {
+  if (instance) await instance.pool.end();
+  instance = undefined;
+}

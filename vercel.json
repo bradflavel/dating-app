@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "regions": ["syd1"],
+  "buildCommand": "npm run db:migrate -- --on-deploy && npm run build"
 }

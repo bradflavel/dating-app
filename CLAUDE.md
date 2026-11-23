@@ -32,3 +32,6 @@ This is a portfolio project: a mobile-first dating web app built mostly by an AI
 - `npm test`: unit tests (Vitest)
 - `npm run lint` / `npm run typecheck` / `npm run format`
 - `npm run build`: production build
+- `npm run db:generate`: create a migration after changing `src/db/schema`
+- `npm run db:migrate`: apply migrations (needs `DATABASE_URL_UNPOOLED`)
+- Database tests run when `TEST_DATABASE_URL` points at a Postgres + PostGIS database (CI provides one)

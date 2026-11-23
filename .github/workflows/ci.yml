@@ -18,6 +18,21 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Real Postgres + PostGIS, so database code and migrations are tested against the
+    # same engine Neon runs. Throwaway credentials, local to the CI job.
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: dating_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d dating_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://app:app@localhost:5432/dating_test
     steps:
       # Actions are pinned to full commit SHAs (tags can be moved); Dependabot keeps them current.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,6 +49,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # Fails if the schema changed without a matching migration being committed.
+      - name: Migrations match schema
+        run: |
+          npx drizzle-kit generate --name=ci_drift_check
+          git status --porcelain -- drizzle
+          test -z "$(git status --porcelain -- drizzle)"
       - run: npm run build
 
   audit:
