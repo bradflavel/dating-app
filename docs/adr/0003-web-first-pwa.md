@@ -5,7 +5,7 @@
 
 ## Context
 
-Dating apps are used mainly on phones. The ideal would be native iOS and Android apps, but the project is built entirely in the cloud without a local machine, and it needs to be easy for reviewers to try.
+Dating apps are used mainly on phones. Ideally I'd ship native iOS and Android apps, but I'm building entirely in the cloud without a local machine, and I want the app to be easy for reviewers to try.
 
 ## Options considered
 
@@ -15,10 +15,10 @@ Dating apps are used mainly on phones. The ideal would be native iOS and Android
 
 ## Decision
 
-Build a mobile-first PWA with Next.js. Design every screen for phone widths first and treat desktop as an enhancement.
+I'm building a mobile-first PWA with Next.js. Every screen is designed for phone widths first, and desktop is treated as an enhancement.
 
 ## Consequences
 
 - Anyone can try it from a URL, and every pull request gets its own preview link.
 - Some native features are weaker: iOS web push requires installing to the home screen first, and background location and deep OS integration aren't available.
-- If native apps are wanted later, the web app can be wrapped with Capacitor, or the backend reused by a React Native client. The server-side API design should stay client-agnostic so that remains possible.
+- If I want native apps later, I can wrap the web app with Capacitor or reuse the backend from a React Native client. I'll keep the server-side API client-agnostic so that remains possible.

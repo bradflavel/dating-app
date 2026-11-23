@@ -15,10 +15,10 @@ Profiles need several photos each. Uploads must not pass through serverless func
 
 ## Decision
 
-Start with **Vercel Blob** using client uploads authorized by a server route. That route checks the user is signed in, enforces file type and size limits, and caps photos per profile. Wrap storage behind a small internal interface so switching to R2/S3 later only touches one module.
+I'm starting with **Vercel Blob** using client uploads authorized by a server route. That route checks the user is signed in, enforces file type and size limits, and caps photos per profile. Storage sits behind a small internal interface so switching to R2/S3 later only touches one module.
 
 ## Consequences
 
 - Fast to implement, with uploads going directly from the phone to storage.
 - Blob URLs are unguessable but public once known. Acceptable for profile photos that are shown to other users anyway, and deletion is supported when a user removes a photo or their account.
-- Image moderation (nudity/abuse detection) is out of scope for v1 and handled through user reports. Revisit before any real launch.
+- Image moderation (nudity/abuse detection) is out of scope for v1 and handled through user reports. I'll revisit this before any real launch.

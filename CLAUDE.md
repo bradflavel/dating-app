@@ -16,6 +16,7 @@ This is a portfolio project: a mobile-first dating web app built mostly by an AI
 - Any significant architectural, security or product decision gets an ADR in `docs/adr/` (copy `0000-template.md`, next number, add it to the index in `docs/adr/README.md`).
 - If a decision is reversed, write a new ADR that supersedes the old one. Don't rewrite history.
 - Keep `docs/roadmap.md` current when phases complete or scope changes.
+- Write ADRs, the README and other docs in the owner's first-person voice ("I chose…", "I review…"). The owner makes the decisions. The AI agent is a tool the owner directs, not the decision-maker, so don't refer to "the owner", "we" or "our" in those docs. (This file is the exception, because it's addressed to the agent.)
 
 ## Engineering standards
 

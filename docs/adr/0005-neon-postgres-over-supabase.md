@@ -5,7 +5,7 @@
 
 ## Context
 
-The app needs a relational database for users, profiles, likes, matches, messages, reports and subscriptions, plus efficient **geospatial queries** ("profiles within 25 km"). The owner has used Supabase extensively but has hit the free plan's limit of two active projects, so a different database platform is a hard requirement.
+The app needs a relational database for users, profiles, likes, matches, messages, reports and subscriptions, plus efficient **geospatial queries** ("profiles within 25 km"). I've used Supabase extensively but I'm at the free plan's limit of two active projects, so a different database platform is a hard requirement.
 
 ## Options considered
 
@@ -17,23 +17,23 @@ The app needs a relational database for users, profiles, likes, matches, message
 
 ## Decision
 
-Use **Neon Postgres** with **PostGIS** for distance queries, accessed through **Drizzle ORM** (type-safe, SQL-like, lightweight, with versioned migrations committed to the repo).
+I chose **Neon Postgres** with **PostGIS** for distance queries, accessed through **Drizzle ORM** (type-safe, SQL-like, lightweight, with versioned migrations committed to the repo).
 
 ## Consequences
 
-What we give up compared with Supabase, and how each gap is covered:
+What I give up compared with Supabase, and how I cover each gap:
 
-| Supabase gave us                       | Replacement                                                                                     | Cost                                                                                                           |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Auth                                   | Better Auth, storing users in our own Postgres ([ADR 0006](0006-authentication-better-auth.md)) | We own the setup and its schema; password reset email needs a provider (Resend)                                |
-| File storage                           | Vercel Blob ([ADR 0007](0007-photo-storage-vercel-blob.md))                                     | Another service and API key                                                                                    |
-| Realtime                               | Ably ([ADR 0008](0008-realtime-ably.md))                                                        | Another service and API key                                                                                    |
-| Row-level security + browser DB access | All queries go through our server, with authorization in one tested layer                       | More server code, but the database is never exposed to the browser, which is arguably a smaller attack surface |
-| Studio dashboard                       | Drizzle migrations + Drizzle Studio / Neon console                                              | Less polished tooling                                                                                          |
+| Supabase provides                      | Replacement                                                                                           | Cost                                                                                                           |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Auth                                   | Better Auth, storing users in the app's own Postgres ([ADR 0006](0006-authentication-better-auth.md)) | I own the setup and its schema; password reset email needs a provider (Resend)                                 |
+| File storage                           | Vercel Blob ([ADR 0007](0007-photo-storage-vercel-blob.md))                                           | Another service and API key                                                                                    |
+| Realtime                               | Ably ([ADR 0008](0008-realtime-ably.md))                                                              | Another service and API key                                                                                    |
+| Row-level security + browser DB access | All queries go through the app's server, with authorization in one tested layer                       | More server code, but the database is never exposed to the browser, which is arguably a smaller attack surface |
+| Studio dashboard                       | Drizzle migrations + Drizzle Studio / Neon console                                                    | Less polished tooling                                                                                          |
 
 Other consequences:
 
 - **Cold starts:** the free tier suspends compute when idle, so the first query after a pause is slower. Acceptable for a portfolio demo and noted for reviewers.
 - **Free-tier limits:** small storage and a monthly compute allowance. Photos live in Blob storage, so the database stays small.
-- **Portability:** it's standard Postgres, so migrating to RDS, Railway or self-hosted is a `pg_dump` away. The design avoids Neon-only features in application code.
+- **Portability:** it's standard Postgres, so migrating to RDS, Railway or self-hosted is a `pg_dump` away. I avoid Neon-only features in application code.
 - **Serverless connections:** use Neon's serverless driver / pooled connection string to avoid exhausting connections from many short-lived functions.
