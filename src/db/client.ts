@@ -3,19 +3,21 @@ import { attachDatabasePool } from "@vercel/functions";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { serverEnv } from "@/env";
+import { withStrictTls } from "./connection-string";
 import * as schema from "./schema";
 
 /**
  * Database access for server code (see docs/adr/0016-database-access-and-migrations.md).
  *
- * - node-postgres pool over the pooled Neon connection string (PgBouncer).
+ * - node-postgres pool over the pooled Neon connection string (PgBouncer), with TLS
+ *   certificate verification made explicit (see connection-string.ts).
  * - attachDatabasePool lets Vercel close idle connections cleanly before a function
  *   instance is suspended, so connections aren't leaked between invocations.
  * - Created lazily so importing this module never needs credentials.
  */
 function createDb() {
   const pool = new Pool({
-    connectionString: serverEnv().DATABASE_URL,
+    connectionString: withStrictTls(serverEnv().DATABASE_URL),
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
