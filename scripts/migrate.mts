@@ -5,11 +5,23 @@
  * Uses the direct (unpooled) connection: PgBouncer in transaction mode can't run every
  * DDL statement migrations need. Never prints the connection string.
  *
- * Usage: DATABASE_URL_UNPOOLED=... npm run db:migrate
+ * Usage:
+ *   DATABASE_URL_UNPOOLED=... npm run db:migrate   (always migrates)
+ *   npm run db:migrate -- --on-deploy              (Vercel build: follows the deploy policy)
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { deployMigrationDecision } from "../src/db/migrate-policy.ts";
+
+if (process.argv.includes("--on-deploy")) {
+  const decision = deployMigrationDecision(process.env);
+  if (!decision.run) {
+    console.log(`db:migrate: skipped (${decision.reason}).`);
+    process.exit(0);
+  }
+  console.log(`db:migrate: running (${decision.reason}).`);
+}
 
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (!url) {
