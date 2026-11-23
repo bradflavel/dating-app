@@ -24,7 +24,7 @@ A mobile-first dating web app with swiping, matching, realtime chat, safety tool
 
 ## Status
 
-See the [roadmap](docs/roadmap.md). Currently: **Phase 1 – Foundation**.
+See the [roadmap](docs/roadmap.md). Currently: **Phase 2 – Design**. Design system and screens: [docs/design.md](docs/design.md).
 
 ## Development
 
