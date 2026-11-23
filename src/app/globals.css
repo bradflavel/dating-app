@@ -1,26 +1,125 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. These mirror the Figma variables (see src/design/tokens.ts and
+ * docs/adr/0011-design-system.md). Tailwind turns each --color-* token into
+ * utilities such as bg-canvas, text-fg-muted and border-border-strong.
+ * src/design/tokens.test.ts fails if these values drift from tokens.ts.
+ */
+@theme {
+  /* Colour: light mode (default) */
+  --color-canvas: #fcfaf8;
+  --color-surface: #ffffff;
+  --color-subtle: #f7f4f1;
+  --color-muted: #efeae5;
+  --color-brand: #e11d48;
+  --color-brand-subtle: #fff1f3;
+  --color-inverse: #1c1917;
+  --color-premium: #f59e0b;
+  --color-premium-subtle: #fef3c7;
+  --color-success-subtle: #dcfce7;
+  --color-danger-subtle: #fee2e2;
+  --color-fg: #1c1917;
+  --color-fg-muted: #6b625c;
+  --color-fg-subtle: #786e67;
+  --color-on-brand: #ffffff;
+  --color-on-premium: #1c1917;
+  --color-fg-brand: #e11d48;
+  --color-fg-inverse: #ffffff;
+  --color-fg-premium: #b45309;
+  --color-fg-success: #15803d;
+  --color-fg-danger: #dc2626;
+  --color-border: #e2dbd4;
+  --color-border-strong: #cbc2b9;
+  --color-border-brand: #e11d48;
+
+  /* Typography */
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --text-display-xl: 2.5rem;
+  --text-display-xl--line-height: 2.75rem;
+  --text-display-xl--letter-spacing: -0.0625rem;
+  --text-display-l: 2rem;
+  --text-display-l--line-height: 2.375rem;
+  --text-display-l--letter-spacing: -0.03125rem;
+  --text-heading-l: 1.5rem;
+  --text-heading-l--line-height: 1.875rem;
+  --text-heading-m: 1.25rem;
+  --text-heading-m--line-height: 1.625rem;
+  --text-heading-s: 1.0625rem;
+  --text-heading-s--line-height: 1.5rem;
+  --text-body-l: 1.0625rem;
+  --text-body-l--line-height: 1.625rem;
+  --text-body-m: 0.9375rem;
+  --text-body-m--line-height: 1.375rem;
+  --text-body-s: 0.8125rem;
+  --text-body-s--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-full: 9999px;
+
+  /* Elevation */
+  --shadow-elevation-1: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 3px rgb(28 25 23 / 0.08);
+  --shadow-elevation-2: 0 4px 12px rgb(28 25 23 / 0.08), 0 2px 4px rgb(28 25 23 / 0.04);
+  --shadow-elevation-3: 0 16px 40px rgb(28 25 23 / 0.16), 0 4px 12px rgb(28 25 23 / 0.08);
+}
+
+/* Spacing tokens (Figma: space/<px>). Tailwind's 4px spacing scale already lines up (p-4 = 16px). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --space-0: 0px;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
+/* Colour: dark mode (Figma "Color" collection, Dark mode). */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-canvas: #121010;
+    --color-surface: #1c1917;
+    --color-subtle: #2e2926;
+    --color-muted: #4a433e;
+    --color-brand: #e11d48;
+    --color-brand-subtle: #4c0519;
+    --color-inverse: #f7f4f1;
+    --color-premium: #fbbf24;
+    --color-premium-subtle: #451a03;
+    --color-success-subtle: #052e16;
+    --color-danger-subtle: #450a0a;
+    --color-fg: #f7f4f1;
+    --color-fg-muted: #cbc2b9;
+    --color-fg-subtle: #a79d94;
+    --color-on-brand: #ffffff;
+    --color-on-premium: #1c1917;
+    --color-fg-brand: #fb6f84;
+    --color-fg-inverse: #1c1917;
+    --color-fg-premium: #fbbf24;
+    --color-fg-success: #16a34a;
+    --color-fg-danger: #f87171;
+    --color-border: #4a433e;
+    --color-border-strong: #6b625c;
+    --color-border-brand: #fb6f84;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
 }

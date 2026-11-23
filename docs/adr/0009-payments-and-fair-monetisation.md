@@ -1,6 +1,6 @@
 # 0009. Freemium subscriptions with Stripe and a "fair monetisation" policy
 
-- **Status:** Proposed (confirmed during Phase 6)
+- **Status:** Superseded by [0013](0013-likes-limits-and-monetisation.md)
 - **Date:** 2026-11-22
 
 ## Context
