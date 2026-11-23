@@ -35,10 +35,11 @@ I chose the **warm, editorial direction** with **tokens mirrored between Figma a
 
 ## Consequences
 
-- **Accessibility checks found real problems before any screen shipped.** The automated contrast test caught three failures in my first palette:
+- **Accessibility checks found real problems before any screen shipped.** The automated contrast test caught four failures in my palette:
   - Tertiary text (`#8A8079`, 3.7:1) was darkened to `#786E67` (4.8:1).
   - The dark-mode primary button (white on rose-500, 3.7:1) now uses rose-600 (4.7:1).
   - The premium button in dark mode put light text on amber (1.5:1), so I added an `on-premium` token that stays dark in both modes.
+  - Success text in light mode (`#16A34A`, 3.2:1) was darkened to `#15803D` (4.8:1). This one slipped through at first because success text wasn't in the test's list of pairs, so I added it. The lesson: the test is only as good as its coverage.
 - **Tooling cost was a real constraint.** I started on Figma's free Starter plan, which allows one mode per variable collection, 3 pages per file and 20 automated (MCP) tool calls a month. The monthly cap ran out partway through the screens. I weighed finishing the screens in code against one month of Figma Professional (200 calls a day). I chose to pay for a month, because polished screens are part of what this portfolio shows and the subscription is useful for my other projects too. With Professional, the dark palette was added to Figma as a second variable mode, so Figma and code now match. The file still uses 3 pages (Cover, Design System, Screens), which turned out to be enough.
 - **The three contrast fixes were applied in code first, then in Figma** once edits were possible again. `tokens.ts` remains the source of truth, and the test is what catches drift.
 - Two web fonts add some page weight. Mitigated by `next/font` subsetting and only loading Fraunces at the two weights used (600, 700).

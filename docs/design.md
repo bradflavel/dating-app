@@ -13,10 +13,12 @@ Why the design looks the way it does: [ADR 0011](adr/0011-design-system.md).
 - **Variables:** 33 primitive colours, 24 semantic colours with **Light and Dark modes**, 12 spacing and 6 radius tokens. Each semantic variable carries its CSS name as code syntax.
 - **Styles:** 12 text styles (Fraunces display and Plus Jakarta Sans UI) and 3 elevation shadows.
 - **Icons:** 32 Lucide icon components.
-- **Components:** Button (4 variants × 2 sizes), Action button (Pass / Like / Super like / Rewind), Chip (Default / Selected / Locked), Input, Avatar, Status bar, Tab bar, Top bar, Match row, Message bubble, Settings row and Profile card.
+- **Components:** Button (4 variants × 2 sizes), Action button (Pass / Like / Super like / Rewind), Chip (Default / Selected / Locked), Input, Avatar, Status bar, Tab bar, Top bar, Match row, Message bubble, Settings row and Profile card, plus v2 additions: Result card, Segmented control (List / Swipe), Switch and Turn badge. The Match row has a turn-state slot.
 - Colour swatches and a type specimen, so the page doubles as documentation.
 
-**Screens page:** 13 mobile screens (390 × 844), all built from component instances and bound to variables.
+**Screens page:** the v1 screens, dark-mode previews and the v2 redesign, all 390 × 844, built from component instances and bound to variables.
+
+### v1 (first pass)
 
 | #   | Screen                | Notes                                                                                  |
 | --- | --------------------- | -------------------------------------------------------------------------------------- |
@@ -34,6 +36,23 @@ Why the design looks the way it does: [ADR 0011](adr/0011-design-system.md).
 | 12  | Premium               | Benefits list, plans, honest renewal and test-mode copy                                |
 | 13  | My profile            | Completion meter, premium promo, settings                                              |
 | —   | Dark mode previews    | Discover, Chats and Chat with the Color collection switched to Dark                    |
+
+### v2 (redesign)
+
+v1 worked, but it looked like every swipe app. v2 redesigns the core loop around the decisions in ADRs [0012](adr/0012-discovery-without-hidden-ranking.md)–[0015](adr/0015-sensitive-profile-data-and-filters.md). v1 screens that v2 replaces are labelled "(v1, superseded)" and kept to show the iteration.
+
+| Screen                         | What changed and why                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Discover (list)                | Search-first list of everyone who fits your filters, user-chosen sort, a "why you're seeing" line, visible likes counter |
+| Discover (swipe mode)          | Optional swipe toggle using the same filters and reasons                                                                 |
+| Filters (+ scrolled)           | All free; dealbreaker switch per group; interests, personality, kids, drinking, religion, politics, body type            |
+| Onboarding: Lifestyle & values | Optional fields, "Prefer not to say", explicit consent copy and a "show on profile" control for sensitive fields         |
+| Profile detail                 | "Why you're seeing Maya" panel and lifestyle chips                                                                       |
+| Chats                          | Turn badges (your turn / their turn / closes tomorrow / ended) and an "x of 20 active" count                             |
+| Chat: first message            | Profile-based reply suggestions; 20-character minimum shown inline                                                       |
+| Chat: your turn                | Closing-soon banner with "I'm busy this week" and "Close politely"                                                       |
+| Chat: conversation ended       | Polite closure message instead of silence; history kept for reports                                                      |
+| Premium                        | Convenience-only benefits, "every filter stays free", one price for everyone                                             |
 
 Profile photos are gradient placeholders on layers named `Photo`, so they can be swapped for real or generated images without changing any layouts.
 
