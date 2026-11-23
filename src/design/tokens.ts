@@ -5,8 +5,7 @@
  * `--color-<name>` defined in src/app/globals.css. A unit test checks that the CSS
  * matches these values, so design and code can't silently drift apart.
  *
- * Figma's Starter plan allows one mode per collection, so the dark palette lives
- * only here and in CSS (see docs/adr/0011-design-system.md).
+ * Light and Dark map to the two modes of Figma's "Color" variable collection.
  */
 
 export const palette = {
@@ -62,7 +61,7 @@ export const colors = {
   "fg-muted": { figma: "color/text/secondary", light: sand[600], dark: sand[300] },
   "fg-subtle": { figma: "color/text/tertiary", light: sand[500], dark: sand[400] },
   "on-brand": { figma: "color/text/on-brand", light: sand[0], dark: sand[0] },
-  // Amber is light in both modes, so text on it stays dark. Not yet in Figma (see ADR 0011).
+  // Amber is light in both modes, so text on it stays dark.
   "on-premium": { figma: "color/text/on-premium", light: sand[900], dark: sand[900] },
   "fg-brand": { figma: "color/text/brand", light: rose[600], dark: rose[400] },
   "fg-inverse": { figma: "color/text/inverse", light: sand[0], dark: sand[900] },

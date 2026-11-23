@@ -88,7 +88,7 @@
   --space-64: 64px;
 }
 
-/* Colour: dark mode. Not in Figma (Starter plan allows one mode per collection). */
+/* Colour: dark mode (Figma "Color" collection, Dark mode). */
 @media (prefers-color-scheme: dark) {
   :root {
     --color-canvas: #121010;

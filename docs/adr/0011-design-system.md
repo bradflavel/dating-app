@@ -39,9 +39,6 @@ I chose the **warm, editorial direction** with **tokens mirrored between Figma a
   - Tertiary text (`#8A8079`, 3.7:1) was darkened to `#786E67` (4.8:1).
   - The dark-mode primary button (white on rose-500, 3.7:1) now uses rose-600 (4.7:1).
   - The premium button in dark mode put light text on amber (1.5:1), so I added an `on-premium` token that stays dark in both modes.
-- **Figma Starter plan limits:**
-  - Only **one mode per variable collection**, so **dark mode exists only in code** (`tokens.ts` + CSS). Figma shows light mode only.
-  - Only **3 pages per file**: Cover, Design System, Screens.
-  - A **cap on automated (MCP) edits** stopped the screen designs partway through. See `docs/design.md` for what's done and what remains.
-- **Figma is behind code on three fixes** (the tertiary colour, the `on-premium` token and the Premium button text). I'll apply them in Figma once edits are possible again. Until then, `tokens.ts` is authoritative.
+- **Tooling cost was a real constraint.** I started on Figma's free Starter plan, which allows one mode per variable collection, 3 pages per file and 20 automated (MCP) tool calls a month. The monthly cap ran out partway through the screens. I weighed finishing the screens in code against one month of Figma Professional (200 calls a day). I chose to pay for a month, because polished screens are part of what this portfolio shows and the subscription is useful for my other projects too. With Professional, the dark palette was added to Figma as a second variable mode, so Figma and code now match. The file still uses 3 pages (Cover, Design System, Screens), which turned out to be enough.
+- **The three contrast fixes were applied in code first, then in Figma** once edits were possible again. `tokens.ts` remains the source of truth, and the test is what catches drift.
 - Two web fonts add some page weight. Mitigated by `next/font` subsetting and only loading Fraunces at the two weights used (600, 700).
