@@ -35,7 +35,7 @@ export const palette = {
     950: "#121010",
   },
   amber: { 100: "#FEF3C7", 400: "#FBBF24", 500: "#F59E0B", 700: "#B45309", 900: "#451A03" },
-  green: { 100: "#DCFCE7", 500: "#16A34A", 900: "#052E16" },
+  green: { 100: "#DCFCE7", 500: "#16A34A", 700: "#15803D", 900: "#052E16" },
   red: { 100: "#FEE2E2", 400: "#F87171", 600: "#DC2626", 900: "#450A0A" },
 } as const;
 
@@ -66,7 +66,7 @@ export const colors = {
   "fg-brand": { figma: "color/text/brand", light: rose[600], dark: rose[400] },
   "fg-inverse": { figma: "color/text/inverse", light: sand[0], dark: sand[900] },
   "fg-premium": { figma: "color/text/premium", light: amber[700], dark: amber[400] },
-  "fg-success": { figma: "color/text/success", light: green[500], dark: green[500] },
+  "fg-success": { figma: "color/text/success", light: green[700], dark: green[500] },
   "fg-danger": { figma: "color/text/danger", light: red[600], dark: red[400] },
   // Borders
   border: { figma: "color/border/default", light: sand[200], dark: sand[700] },
