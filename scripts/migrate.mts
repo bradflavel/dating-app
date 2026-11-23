@@ -12,6 +12,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { withStrictTls } from "../src/db/connection-string.ts";
 import { deployMigrationDecision } from "../src/db/migrate-policy.ts";
 
 if (process.argv.includes("--on-deploy")) {
@@ -29,7 +30,10 @@ if (!url) {
   process.exit(1);
 }
 
-const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
+const client = new pg.Client({
+  connectionString: withStrictTls(url),
+  connectionTimeoutMillis: 10_000,
+});
 try {
   await client.connect();
   await migrate(drizzle({ client }), { migrationsFolder: "drizzle" });
