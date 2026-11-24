@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/auth/session";
 import { SignInButton } from "./sign-in-button";
@@ -21,6 +22,9 @@ export default function Welcome() {
 
 async function WelcomeActions() {
   const user = await getCurrentUser().catch((error: unknown) => {
+    // Let Next's own control-flow signals through (e.g. "render this at request time"),
+    // otherwise the signed-out view would be baked into the static page at build time.
+    unstable_rethrow(error);
     // A misconfigured or unreachable auth backend shouldn't take down the landing page.
     console.error("Welcome: session check failed:", error instanceof Error ? error.name : error);
     return null;
