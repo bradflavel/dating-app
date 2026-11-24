@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { APP_NAME } from "@/config/app";
-import Home from "./page";
+import { WelcomeHero } from "./welcome-hero";
 
-describe("Home page", () => {
-  it("renders the app name as the main heading", () => {
-    render(<Home />);
-    expect(screen.getByRole("heading", { level: 1, name: APP_NAME })).toBeDefined();
+describe("Welcome hero", () => {
+  it("renders the main heading", () => {
+    render(<WelcomeHero />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Dating, done respectfully." }),
+    ).toBeDefined();
   });
 });
