@@ -13,7 +13,7 @@ export default function InterestsPage() {
   return (
     <>
       <StepHeader
-        step={2}
+        step={3}
         title="Your interests"
         subtitle={`Pick ${MIN_INTERESTS} to ${MAX_INTERESTS}. People can filter and sort by shared interests.`}
       />

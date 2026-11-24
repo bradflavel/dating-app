@@ -11,7 +11,7 @@ export default function LocationPage() {
   return (
     <>
       <StepHeader
-        step={4}
+        step={5}
         title="Where are you?"
         subtitle="Used to show how far away people are and to filter by distance."
       />

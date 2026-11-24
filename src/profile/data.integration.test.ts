@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/db/client";
-import { consents, interests, profileInterests, profiles, users } from "@/db/schema";
+import { consents, interests, photos, profileInterests, profiles, users } from "@/db/schema";
 import { resetServerEnvForTests } from "@/env";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
 import {
@@ -87,6 +87,10 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
     expect(await nextOnboardingStep(userId)).toBe("about");
 
     await startProfile(userId);
+    expect(await nextOnboardingStep(userId)).toBe("photos");
+
+    // Photo uploads are covered in src/photos; here only the row matters.
+    await getDb().insert(photos).values({ userId, position: 0, width: 800, height: 1000 });
     expect(await nextOnboardingStep(userId)).toBe("interests");
 
     await saveInterests(userId, await firstInterestIds(3));

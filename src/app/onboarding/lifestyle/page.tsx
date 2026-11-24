@@ -12,7 +12,7 @@ export default function LifestylePage() {
   return (
     <>
       <StepHeader
-        step={3}
+        step={4}
         title="Lifestyle & values"
         subtitle="All optional. What you answer, you can filter on, and you'll only be shown to people whose filters you fit."
       />
