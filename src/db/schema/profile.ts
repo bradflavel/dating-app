@@ -7,6 +7,7 @@
  * - Location is stored coarse (rounded to ~1 km) to resist trilateration (ADR 0018).
  */
 import { sql } from "drizzle-orm";
+import { AGE_FILTER, DEFAULT_DISTANCE_KM, DISTANCE_STEPS_KM } from "@/discovery/options";
 import {
   boolean,
   date,
@@ -77,10 +78,26 @@ export const profiles = pgTable(
     // Progress
     lifestyleCompletedAt: timestamp({ withTimezone: true }),
     onboardingCompletedAt: timestamp({ withTimezone: true }),
+    // Discover filters (ADR 0020). "Show me" is interestedIn above.
+    ageMin: smallint().notNull().default(AGE_FILTER.min),
+    ageMax: smallint().notNull().default(AGE_FILTER.max),
+    maxDistanceKm: smallint().notNull().default(DEFAULT_DISTANCE_KM),
+    /** Updated (at most hourly) when someone uses the app; inactive people are hidden. */
+    lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** Fake profiles for testing. Only listed testers ever see them (ADR 0020). */
+    isDemo: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
     index().using("gist", t.location),
+    check(
+      "profiles_age_filter_range",
+      sql`${t.ageMin} >= 18 and ${t.ageMax} <= 100 and ${t.ageMin} <= ${t.ageMax}`,
+    ),
+    check(
+      "profiles_distance_step",
+      sql`${t.maxDistanceKm} in (${sql.raw(DISTANCE_STEPS_KM.join(", "))})`,
+    ),
     check("profiles_personality_range", sql`${t.personality} between 0 and 100`),
     check("profiles_height_range", sql`${t.heightCm} between 120 and 230`),
     check("profiles_interested_in_not_empty", sql`cardinality(${t.interestedIn}) > 0`),
