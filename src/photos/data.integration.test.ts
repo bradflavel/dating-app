@@ -72,6 +72,7 @@ describe.skipIf(!adminUrl)("photo data (real Postgres)", () => {
   }
 
   const order = async (userId: string) => (await listPhotos(userId)).map((p) => p.id);
+  const viewer = (id: string) => ({ id, email: `${id}@example.com` });
 
   it("stores processed files and records the photo in order", async () => {
     const userId = await newProfile();
@@ -179,10 +180,10 @@ describe.skipIf(!adminUrl)("photo data (real Postgres)", () => {
 
     await expect(removePhoto(other, a.id)).rejects.toBeInstanceOf(PhotoNotFoundError);
     await expect(movePhoto(other, a.id, 0)).rejects.toBeInstanceOf(PhotoNotFoundError);
-    expect(await getPhotoFile(other, a.id, "large")).toBeNull();
+    expect(await getPhotoFile(viewer(other), a.id, "large")).toBeNull();
 
-    expect(await getPhotoFile(owner, a.id, "large")).not.toBeNull();
-    expect(await getPhotoFile(owner, randomUUID(), "large")).toBeNull();
+    expect(await getPhotoFile(viewer(owner), a.id, "large")).not.toBeNull();
+    expect(await getPhotoFile(viewer(owner), randomUUID(), "large")).toBeNull();
     expect((await listPhotos(owner)).length).toBe(2);
   });
 
