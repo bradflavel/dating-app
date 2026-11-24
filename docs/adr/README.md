@@ -24,3 +24,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0018](0018-profile-data-location-and-consent.md)            | Storing profiles: coarse location, a consent log and rules in the database           | Accepted           |
 | [0019](0019-private-photos-processed-on-the-server.md)       | Private photos, processed on the server before they're stored                        | Accepted           |
 | [0020](0020-discover-mutual-visibility-and-demo-profiles.md) | Discover: one mutual visibility rule, coarse distance, rate limits and demo profiles | Accepted           |
+| [0021](0021-deeper-filters-and-dealbreakers.md)              | Deeper filters: preferences, mutual dealbreakers and "filter only what you share"    | Accepted           |
