@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { CheckIcon, ChevronLeftIcon, HeartIcon, SparklesIcon } from "@/components/icons";
+import { CheckIcon, ChevronLeftIcon, MessageIcon, SparklesIcon } from "@/components/icons";
 import { LikeButtons } from "@/components/likes/like-buttons";
 import { getVisibleProfile } from "@/discovery/data";
 import { lifestyleChips } from "@/discovery/describe";
@@ -116,9 +116,12 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
 
       <div className="bg-canvas/90 sticky bottom-0 mt-8 flex justify-center px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
         {person.matched ? (
-          <p className="bg-brand-subtle text-fg-brand flex items-center gap-2 rounded-full px-5 py-3 font-semibold">
-            <HeartIcon size={18} /> You and {person.firstName} matched
-          </p>
+          <Link
+            href={`/chat/${person.userId}`}
+            className="bg-brand text-on-brand flex items-center gap-2 rounded-full px-6 py-3.5 font-semibold"
+          >
+            <MessageIcon size={18} /> Message {person.firstName}
+          </Link>
         ) : person.passed ? (
           <p className="text-body-m text-fg-muted text-center">
             You passed on {person.firstName}. Undoing a pass comes with Premium.
