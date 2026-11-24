@@ -10,7 +10,7 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0004](0004-nextjs-on-vercel.md)                          | Next.js (App Router) on Vercel                                             | Accepted           |
 | [0005](0005-neon-postgres-over-supabase.md)               | Neon Postgres + Drizzle + PostGIS instead of Supabase                      | Accepted           |
 | [0006](0006-authentication-better-auth.md)                | Authentication with Better Auth                                            | Accepted           |
-| [0007](0007-photo-storage-vercel-blob.md)                 | Profile photo storage on Vercel Blob                                       | Proposed           |
+| [0007](0007-photo-storage-vercel-blob.md)                 | Profile photo storage on Vercel Blob                                       | Superseded by 0019 |
 | [0008](0008-realtime-ably.md)                             | Realtime chat via Ably                                                     | Proposed           |
 | [0009](0009-payments-and-fair-monetisation.md)            | Freemium subscriptions with Stripe, fair monetisation                      | Superseded by 0013 |
 | [0010](0010-security-baseline.md)                         | Security baseline for Phase 1                                              | Accepted           |
@@ -22,3 +22,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0016](0016-database-access-and-migrations.md)            | Database access, migrations and database testing                           | Accepted           |
 | [0017](0017-self-hosted-better-auth-over-neon-managed.md) | Keep Better Auth self-hosted rather than Neon's managed Better Auth        | Accepted           |
 | [0018](0018-profile-data-location-and-consent.md)         | Storing profiles: coarse location, a consent log and rules in the database | Accepted           |
+| [0019](0019-private-photos-processed-on-the-server.md)    | Private photos, processed on the server before they're stored              | Accepted           |

@@ -1,6 +1,6 @@
 # 0007. Profile photo storage on Vercel Blob
 
-- **Status:** Proposed (confirmed during Phase 3)
+- **Status:** Superseded by [0019](0019-private-photos-processed-on-the-server.md)
 - **Date:** 2026-11-22
 
 ## Context
