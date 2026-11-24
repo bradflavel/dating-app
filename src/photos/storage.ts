@@ -93,7 +93,9 @@ let storage: PhotoStorage | undefined;
 
 export function photoStorage(): PhotoStorage {
   if (storage) return storage;
-  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+  // On Vercel, BLOB_STORE_ID plus the deployment's short-lived OIDC credentials (the
+  // default for new Blob connections). A static BLOB_READ_WRITE_TOKEN also works.
+  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) {
     return (storage = vercelBlob);
   }
   // Local-only. Refused on Vercel, so a missing Blob store fails loudly instead of
@@ -102,7 +104,7 @@ export function photoStorage(): PhotoStorage {
     return (storage = folderStorage(process.env.PHOTO_STORAGE_DIR));
   }
   throw new Error(
-    "Photo storage isn't configured: connect a Vercel Blob store to the project (BLOB_READ_WRITE_TOKEN), or set PHOTO_STORAGE_DIR when running locally.",
+    "Photo storage isn't configured: connect a private Vercel Blob store to the project (BLOB_STORE_ID), or set PHOTO_STORAGE_DIR when running locally.",
   );
 }
 
