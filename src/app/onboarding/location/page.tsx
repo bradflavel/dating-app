@@ -24,6 +24,6 @@ export default function LocationPage() {
 
 async function LocationStep() {
   const user = await requireUser();
-  await guardStep(user.id, "location");
-  return <LocationForm />;
+  const { editing } = await guardStep(user.id, "location");
+  return <LocationForm editing={editing} />;
 }

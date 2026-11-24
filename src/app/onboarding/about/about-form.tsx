@@ -14,7 +14,7 @@ type Defaults = {
   showMe: string | null;
 };
 
-export function AboutForm({ defaults }: { defaults: Defaults }) {
+export function AboutForm({ defaults, editing }: { defaults: Defaults; editing: boolean }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitAbout, {});
   // Controlled fields keep their values if the server returns validation errors.
   const [firstName, setFirstName] = useState(defaults.firstName);
@@ -61,7 +61,7 @@ export function AboutForm({ defaults }: { defaults: Defaults }) {
         error={e.showMe}
       />
       <div className="mt-auto pt-4">
-        <SubmitButton pending={pending}>Continue</SubmitButton>
+        <SubmitButton pending={pending}>{editing ? "Save" : "Continue"}</SubmitButton>
       </div>
     </form>
   );

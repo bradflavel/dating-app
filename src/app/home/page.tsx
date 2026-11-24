@@ -9,6 +9,14 @@ import { SignOutButton } from "./sign-out-button";
 
 export const metadata: Metadata = { title: "Home" };
 
+// Each onboarding step doubles as the editor for its section. Saving returns here.
+const EDIT_SECTIONS = [
+  { label: "About you", href: "/onboarding/about" },
+  { label: "Interests", href: "/onboarding/interests" },
+  { label: "Lifestyle & values", href: "/onboarding/lifestyle" },
+  { label: "Location", href: "/onboarding/location" },
+] as const;
+
 // Placeholder signed-in page until Discover arrives in Phase 4.
 export default function HomePage() {
   return (
@@ -61,12 +69,26 @@ async function Account() {
       <p className="text-body-m text-fg-muted">
         Your profile is set up. Photos and Discover are coming next.
       </p>
-      <Link
-        href="/onboarding/about"
-        className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-center text-base font-semibold"
-      >
-        Edit profile
-      </Link>
+      <nav aria-labelledby="edit-profile" className="flex flex-col gap-2">
+        <h2 id="edit-profile" className="text-label-s text-fg-muted font-semibold">
+          Edit your profile
+        </h2>
+        <ul className="bg-surface border-border divide-border divide-y rounded-xl border">
+          {EDIT_SECTIONS.map((s) => (
+            <li key={s.href}>
+              <Link
+                href={s.href}
+                className="text-fg flex items-center justify-between px-5 py-4 text-base font-semibold"
+              >
+                {s.label}
+                <span aria-hidden className="text-fg-subtle text-xl leading-none">
+                  ›
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <SignOutButton />
     </div>
   );
