@@ -1,10 +1,15 @@
+import "server-only";
+import { isVisibleTo, type Viewer } from "@/discovery/data";
+
 /**
- * Who can see whose photos. The one place this rule lives (ADR 0019); the /photos route
- * and every page that lists photos go through it.
+ * Who can see whose photos. The one place this rule lives (ADR 0019, ADR 0020); the
+ * /photos route goes through it.
  *
- * For now only the owner can. Phase 4 widens this to people shown each other in
- * Discover, and Phase 5 narrows it again for blocks.
+ * Your own photos, and the photos of anyone you can currently see in Discover (which is
+ * mutual: they can see yours too). Phase 4c adds matches, and Phase 5 removes blocked
+ * people. The Discover rule already hides demo profiles from anyone who isn't a tester.
  */
-export function canViewPhotos(viewerId: string, ownerId: string): boolean {
-  return viewerId === ownerId;
+export async function canViewPhotos(viewer: Viewer, ownerId: string): Promise<boolean> {
+  if (viewer.id === ownerId) return true;
+  return isVisibleTo(viewer, ownerId);
 }

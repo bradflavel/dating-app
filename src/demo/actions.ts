@@ -1,0 +1,42 @@
+"use server";
+import { notFound } from "next/navigation";
+import { refresh } from "next/cache";
+import { requireUser } from "@/auth/session";
+import { isDemoTester } from "@/discovery/testers";
+import { consumeRateLimit } from "@/rate-limit";
+import { createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
+
+/** Demo tools are only for listed testers; to anyone else they don't exist. */
+async function requireTester() {
+  const user = await requireUser();
+  if (!isDemoTester(user.email)) notFound();
+  const limit = await consumeRateLimit(`demo:${user.id}`, 10, 3600);
+  if (!limit.allowed) throw new DemoSeedError("That's a lot of demo changes. Try again later.");
+  return user;
+}
+
+export type DemoResult = { message?: string; error?: string };
+
+export async function createDemo(): Promise<DemoResult> {
+  try {
+    const user = await requireTester();
+    const created = await createDemoProfiles(user.id);
+    refresh();
+    return { message: `Created ${created} demo profiles near you.` };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+export async function removeDemo(): Promise<DemoResult> {
+  try {
+    await requireTester();
+    const removed = await removeDemoProfiles();
+    refresh();
+    return { message: `Removed ${removed} demo profiles.` };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}

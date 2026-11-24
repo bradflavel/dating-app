@@ -4,6 +4,7 @@ import { and, asc, count, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { photos, profiles } from "@/db/schema";
 import { ProfileNotStartedError } from "@/profile/data";
+import type { Viewer } from "@/discovery/data";
 import { canViewPhotos } from "./access";
 import { MAX_PHOTOS, MIN_PHOTOS, PHOTO_VARIANTS, type PhotoVariant } from "./limits";
 import { processPhoto } from "./process";
@@ -160,15 +161,15 @@ export async function movePhoto(userId: string, photoId: string, to: number): Pr
 }
 
 /**
- * A stored photo file, if `viewerId` is allowed to see it. Returns null both when the
+ * A stored photo file, if the viewer is allowed to see it. Returns null both when the
  * photo doesn't exist and when it's not theirs to see, so the response can't be used to
  * discover which photo ids exist.
  */
-export async function getPhotoFile(viewerId: string, photoId: string, variant: PhotoVariant) {
+export async function getPhotoFile(viewer: Viewer, photoId: string, variant: PhotoVariant) {
   const [photo] = await getDb()
     .select({ ownerId: photos.userId })
     .from(photos)
     .where(eq(photos.id, photoId));
-  if (!photo || !canViewPhotos(viewerId, photo.ownerId)) return null;
+  if (!photo || !(await canViewPhotos(viewer, photo.ownerId))) return null;
   return photoStorage().get(photoPath(photoId, variant));
 }

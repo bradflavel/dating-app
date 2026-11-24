@@ -1,0 +1,267 @@
+import "server-only";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  ne,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { getDb } from "@/db/client";
+import { interests, photos, profileInterests, profiles } from "@/db/schema";
+import { gendersFor, type ShowMe } from "@/profile/options";
+import { distanceLabel } from "./distance";
+import { INACTIVE_AFTER_DAYS, PAGE_SIZE, type DistanceKm, type Sort } from "./options";
+import { isDemoTester } from "./testers";
+
+/**
+ * Discover (ADR 0012, ADR 0020). One rule decides who can see whom, `mutuallyVisible`,
+ * and everything else (the list, profile pages, photo access) goes through it.
+ *
+ * Two people see each other only if each fits the other's filters: gender both ways,
+ * age both ways, and within both people's distance. There is no hidden score; the order
+ * is whichever sort the viewer picked.
+ */
+
+/** Who is looking. Testers (DEMO_TESTER_EMAILS) also see demo profiles. */
+export type Viewer = { id: string; email: string };
+
+const v = alias(profiles, "v");
+const c = alias(profiles, "c");
+
+const ageOf = (birthdate: SQLWrapper) =>
+  sql<number>`extract(year from age(current_date, ${birthdate}))::int`;
+
+const meters = sql<number>`ST_Distance(${c.location}::geography, ${v.location}::geography)`;
+
+/**
+ * Distance bucket used for sorting, matching what's shown (src/discovery/distance.ts).
+ * Sorting by exact distance would leak finer detail than the label does.
+ */
+const distanceBucket = sql<number>`case
+  when ${meters} < 2000 then 0
+  when ${meters} < 5000 then 1
+  when ${meters} < 10000 then 2
+  when ${meters} < 100000 then 2 + ceil(${meters} / 5000)
+  else 100 + ceil(${meters} / 25000) end`;
+
+const sharedInterests = sql<number>`(
+  select count(*)::int from profile_interests a
+  join profile_interests b on a.interest_id = b.interest_id
+  where a.user_id = ${v.userId} and b.user_id = ${c.userId})`;
+
+/** The visibility rule. `v` is the viewer's profile, `c` the candidate's. */
+function mutuallyVisible(viewer: Viewer): SQL {
+  return and(
+    eq(v.userId, viewer.id),
+    isNotNull(v.onboardingCompletedAt),
+    ne(c.userId, v.userId),
+    isNotNull(c.onboardingCompletedAt),
+    sql`${c.lastActiveAt} > now() - make_interval(days => ${INACTIVE_AFTER_DAYS})`,
+    sql`exists (select 1 from ${photos} where ${photos.userId} = ${c.userId})`,
+    sql`${c.gender} = any(${v.interestedIn})`,
+    sql`${v.gender} = any(${c.interestedIn})`,
+    sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
+    sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`,
+    sql`ST_DWithin(${c.location}::geography, ${v.location}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
+    isDemoTester(viewer.email) ? undefined : eq(c.isDemo, false),
+  )!;
+}
+
+const orderFor: Record<Sort, SQL[]> = {
+  common: [desc(sharedInterests), asc(distanceBucket)],
+  nearest: [asc(distanceBucket), desc(sharedInterests)],
+  newest: [desc(c.createdAt)],
+  active: [desc(c.lastActiveAt)],
+};
+
+const mainPhoto = sql<string | null>`(
+  select ${photos.id} from ${photos} where ${photos.userId} = ${c.userId}
+  order by ${photos.position} limit 1)`;
+
+export type DiscoverPerson = {
+  userId: string;
+  firstName: string;
+  age: number;
+  distance: string;
+  photoId: string | null;
+  sharedInterests: string[];
+  isDemo: boolean;
+};
+
+export async function listDiscover(
+  viewer: Viewer,
+  { sort, pages }: { sort: Sort; pages: number },
+): Promise<{ total: number; people: DiscoverPerson[] }> {
+  const db = getDb();
+  const where = mutuallyVisible(viewer);
+  const [{ total }] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(where);
+
+  const rows = await db
+    .select({
+      userId: c.userId,
+      firstName: c.firstName,
+      age: ageOf(c.birthdate),
+      meters,
+      photoId: mainPhoto,
+      isDemo: c.isDemo,
+    })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(where)
+    .orderBy(...orderFor[sort], asc(c.userId))
+    .limit(PAGE_SIZE * pages);
+
+  const shared = await sharedInterestLabels(
+    viewer.id,
+    rows.map((r) => r.userId),
+  );
+  return {
+    total,
+    people: rows.map((r) => ({
+      userId: r.userId,
+      firstName: r.firstName,
+      age: r.age,
+      distance: distanceLabel(r.meters),
+      photoId: r.photoId,
+      sharedInterests: shared.get(r.userId) ?? [],
+      isDemo: r.isDemo,
+    })),
+  };
+}
+
+/** Labels of interests the viewer shares with each of `userIds`, alphabetically. */
+async function sharedInterestLabels(viewerId: string, userIds: string[]) {
+  const result = new Map<string, string[]>();
+  if (userIds.length === 0) return result;
+  const theirs = alias(profileInterests, "theirs");
+  const rows = await getDb()
+    .select({ userId: theirs.userId, label: interests.label })
+    .from(profileInterests)
+    .innerJoin(theirs, eq(theirs.interestId, profileInterests.interestId))
+    .innerJoin(interests, eq(interests.id, profileInterests.interestId))
+    .where(and(eq(profileInterests.userId, viewerId), inArray(theirs.userId, userIds)))
+    .orderBy(asc(interests.label));
+  for (const row of rows) {
+    result.set(row.userId, [...(result.get(row.userId) ?? []), row.label]);
+  }
+  return result;
+}
+
+/** Whether `ownerId` is someone the viewer can currently see in Discover. */
+export async function isVisibleTo(viewer: Viewer, ownerId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: c.userId })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(and(mutuallyVisible(viewer), eq(c.userId, ownerId)));
+  return Boolean(row);
+}
+
+/** Everything a profile page shows, or null if the viewer can't see this person. */
+export async function getVisibleProfile(viewer: Viewer, userId: string) {
+  const db = getDb();
+  const [row] = await db
+    .select({
+      profile: c,
+      age: ageOf(c.birthdate),
+      meters,
+      viewerMaxDistanceKm: v.maxDistanceKm,
+    })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(and(mutuallyVisible(viewer), eq(c.userId, userId)));
+  if (!row) return null;
+
+  const [theirInterests, shared, photoRows] = await Promise.all([
+    db
+      .select({ label: interests.label })
+      .from(profileInterests)
+      .innerJoin(interests, eq(interests.id, profileInterests.interestId))
+      .where(eq(profileInterests.userId, userId))
+      .orderBy(asc(interests.label)),
+    sharedInterestLabels(viewer.id, [userId]),
+    db
+      .select({ id: photos.id })
+      .from(photos)
+      .where(eq(photos.userId, userId))
+      .orderBy(asc(photos.position)),
+  ]);
+  const p = row.profile;
+  return {
+    userId: p.userId,
+    firstName: p.firstName,
+    age: row.age,
+    distance: distanceLabel(row.meters),
+    viewerMaxDistanceKm: row.viewerMaxDistanceKm as DistanceKm,
+    isDemo: p.isDemo,
+    photoIds: photoRows.map((r) => r.id),
+    interests: theirInterests.map((i) => i.label),
+    sharedInterests: shared.get(userId) ?? [],
+    lifestyle: {
+      personality: p.personality,
+      drinking: p.drinking,
+      smoking: p.smoking,
+      kids: p.kids,
+      bodyType: p.bodyType,
+      heightCm: p.heightCm,
+      // Values are only ever shown when their owner chose to show them (ADR 0015).
+      religion: p.showValuesOnProfile ? p.religion : null,
+      politics: p.showValuesOnProfile ? p.politics : null,
+    },
+  };
+}
+
+/** The viewer's own Discover filters. */
+export async function getFilters(userId: string) {
+  const [row] = await getDb()
+    .select({
+      interestedIn: profiles.interestedIn,
+      ageMin: profiles.ageMin,
+      ageMax: profiles.ageMax,
+      maxDistanceKm: profiles.maxDistanceKm,
+    })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  return row ? { ...row, maxDistanceKm: row.maxDistanceKm as DistanceKm } : null;
+}
+
+export async function saveFilters(
+  userId: string,
+  input: {
+    showMe: ShowMe;
+    ageMin: number;
+    ageMax: number;
+    maxDistanceKm: DistanceKm;
+  },
+): Promise<void> {
+  await getDb()
+    .update(profiles)
+    .set({
+      interestedIn: gendersFor(input.showMe),
+      ageMin: input.ageMin,
+      ageMax: input.ageMax,
+      maxDistanceKm: input.maxDistanceKm,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(profiles.userId, userId));
+}
+
+/** Marks someone as active, at most once an hour so it's not a write on every page. */
+export async function touchActivity(userId: string): Promise<void> {
+  await getDb()
+    .update(profiles)
+    .set({ lastActiveAt: sql`now()` })
+    .where(
+      and(eq(profiles.userId, userId), sql`${profiles.lastActiveAt} < now() - interval '1 hour'`),
+    );
+}

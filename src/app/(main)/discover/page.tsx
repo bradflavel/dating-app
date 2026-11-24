@@ -1,0 +1,181 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { requireUser } from "@/auth/session";
+import { SlidersIcon, SparklesIcon } from "@/components/icons";
+import { getFilters, listDiscover, touchActivity, type DiscoverPerson } from "@/discovery/data";
+import { SORTS } from "@/discovery/options";
+import { isDemoTester } from "@/discovery/testers";
+import { discoverParamsSchema } from "@/discovery/validation";
+import { onboardingStatus } from "@/profile/guard";
+import { SHOW_ME, showMeFor } from "@/profile/options";
+import { consumeRateLimit } from "@/rate-limit";
+import { SortSelect } from "./sort-select";
+
+export const metadata: Metadata = { title: "Discover" };
+
+/** Searches per person per hour. Generous for real use, a brake on scraping (ADR 0020). */
+const SEARCHES_PER_HOUR = 120;
+
+export default function DiscoverPage({ searchParams }: PageProps<"/discover">) {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-6">
+      <header className="flex items-center justify-between gap-4 px-2">
+        <h1 className="font-display text-display-l text-fg font-semibold">Discover</h1>
+        <Link href="/how-matching-works" className="text-body-s text-fg-muted underline">
+          How matching works
+        </Link>
+      </header>
+      <Suspense fallback={<p className="text-body-m text-fg-muted px-2">Finding people…</p>}>
+        <Results searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Results({ searchParams }: { searchParams: PageProps<"/discover">["searchParams"] }) {
+  const user = await requireUser();
+  const next = await onboardingStatus(user.id);
+  if (next) redirect(`/onboarding/${next}`);
+
+  const { sort, page } = discoverParamsSchema.parse(await searchParams);
+  const limit = await consumeRateLimit(`discover:${user.id}`, SEARCHES_PER_HOUR, 3600);
+  if (!limit.allowed) {
+    const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
+    return (
+      <p role="status" className="bg-subtle text-body-m text-fg-muted rounded-lg p-4">
+        You&rsquo;ve searched a lot in the last hour. Try again in about {minutes} minute
+        {minutes === 1 ? "" : "s"}.
+      </p>
+    );
+  }
+  await touchActivity(user.id);
+
+  const viewer = { id: user.id, email: user.email };
+  const [filters, { total, people }] = await Promise.all([
+    getFilters(user.id),
+    listDiscover(viewer, { sort, pages: page }),
+  ]);
+  const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
+
+  return (
+    <>
+      <div className="flex items-center gap-2 overflow-x-auto px-2 pb-1">
+        <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
+        <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
+        <Link
+          href="/filters"
+          className="bg-inverse text-fg-inverse ml-auto flex size-10 shrink-0 items-center justify-center rounded-full"
+        >
+          <SlidersIcon />
+          <span className="sr-only">Filters</span>
+        </Link>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 px-2">
+        <p className="text-body-s text-fg-muted" aria-live="polite">
+          {total} {total === 1 ? "person" : "people"}
+        </p>
+        <SortSelect value={sort} options={SORTS} />
+      </div>
+
+      {people.length === 0 ? (
+        <Empty tester={isDemoTester(user.email)} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {people.map((p) => (
+            <li key={p.userId}>
+              <PersonCard person={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {people.length < total && (
+        <Link
+          href={`/discover?sort=${sort}&page=${page + 1}`}
+          scroll={false}
+          className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-center text-base font-semibold"
+        >
+          Show more
+        </Link>
+      )}
+    </>
+  );
+}
+
+function FilterChip({ children }: { children: string }) {
+  return (
+    <Link
+      href="/filters"
+      className="border-border-brand text-fg-brand bg-brand-subtle shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function reasonLine(p: DiscoverPerson): string {
+  const n = p.sharedInterests.length;
+  if (n === 0) return "You fit each other's filters";
+  const some = p.sharedInterests.slice(0, 2).join(", ");
+  return `${n} shared interest${n === 1 ? "" : "s"} · ${some}${n > 2 ? "…" : ""}`;
+}
+
+function PersonCard({ person: p }: { person: DiscoverPerson }) {
+  return (
+    <Link
+      href={`/people/${p.userId}`}
+      className="bg-surface border-border flex gap-4 rounded-xl border p-3"
+    >
+      <div className="bg-muted aspect-3/4 w-28 shrink-0 overflow-hidden rounded-lg">
+        {p.photoId && (
+          // Served by the authenticated /photos route, so not next/image (ADR 0019).
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/photos/${p.photoId}/thumb`}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1 py-1">
+        <p className="text-heading-s text-fg font-semibold">
+          {p.firstName}, {p.age}
+          {p.isDemo && (
+            <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
+              Demo
+            </span>
+          )}
+        </p>
+        <p className="text-body-s text-fg-muted">{p.distance}</p>
+        <p className="text-body-s text-fg-brand flex gap-1.5">
+          <SparklesIcon size={16} className="mt-0.5 shrink-0" />
+          <span>{reasonLine(p)}</span>
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+function Empty({ tester }: { tester: boolean }) {
+  return (
+    <div className="bg-subtle flex flex-col gap-3 rounded-xl p-5">
+      <p className="text-body-m text-fg font-semibold">Nobody fits right now</p>
+      <p className="text-body-s text-fg-muted">
+        Discover only shows people who fit your filters and whose filters you fit too. Widening your
+        distance or age range usually helps.
+      </p>
+      <Link href="/filters" className="text-fg-brand text-body-m font-semibold">
+        Change filters
+      </Link>
+      {tester && (
+        <Link href="/demo" className="text-fg-brand text-body-m font-semibold">
+          Create demo profiles
+        </Link>
+      )}
+    </div>
+  );
+}
