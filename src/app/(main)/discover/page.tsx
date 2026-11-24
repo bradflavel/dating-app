@@ -6,6 +6,7 @@ import { requireUser } from "@/auth/session";
 import { SlidersIcon, SparklesIcon } from "@/components/icons";
 import { getFilters, listDiscover, touchActivity, type DiscoverPerson } from "@/discovery/data";
 import { SORTS } from "@/discovery/options";
+import { countFilterSettings } from "@/discovery/filters";
 import { isDemoTester } from "@/discovery/testers";
 import { discoverParamsSchema } from "@/discovery/validation";
 import { onboardingStatus } from "@/profile/guard";
@@ -53,9 +54,10 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   await touchActivity(user.id);
 
   const viewer = { id: user.id, email: user.email };
-  const [filters, { total, people }] = await Promise.all([
+  const [filters, { total, people }, moreFilters] = await Promise.all([
     getFilters(user.id),
     listDiscover(viewer, { sort, pages: page }),
+    countFilterSettings(user.id),
   ]);
   const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
@@ -64,6 +66,9 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
       <div className="flex items-center gap-2 overflow-x-auto px-2 pb-1">
         <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
         <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
+        {moreFilters > 0 && (
+          <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
+        )}
         <Link
           href="/filters"
           className="bg-inverse text-fg-inverse ml-auto flex size-10 shrink-0 items-center justify-center rounded-full"

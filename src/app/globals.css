@@ -118,8 +118,23 @@
   }
 }
 
+/*
+ * Tell the browser the page supports both schemes, so the controls it draws itself
+ * (dropdown lists, date pickers, checkboxes, scrollbars) follow dark mode too. Without it,
+ * a dropdown in dark mode opened as a white list with near-white text.
+ */
+:root {
+  color-scheme: light dark;
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
+}
+
+/* Fallback for browsers that draw option lists without honouring color-scheme. */
+option {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
 }

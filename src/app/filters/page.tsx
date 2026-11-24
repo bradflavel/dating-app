@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon } from "@/components/icons";
 import { getFilters } from "@/discovery/data";
+import { FILTER_FIELDS } from "@/discovery/filter-fields";
+import { getFilterSettings } from "@/discovery/filters";
 import { onboardingStatus } from "@/profile/guard";
 import { showMeFor } from "@/profile/options";
 import { FiltersForm } from "./filters-form";
@@ -22,7 +24,7 @@ export default function FiltersPage() {
       </header>
       <p className="bg-subtle text-body-s text-fg-muted rounded-lg p-4">
         Every filter is free. Filters work both ways: you&rsquo;ll only see people whose filters you
-        fit too. Interests, lifestyle and values filters are coming next.
+        fit too.
       </p>
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <Filters />
@@ -35,16 +37,31 @@ async function Filters() {
   const user = await requireUser();
   const next = await onboardingStatus(user.id);
   if (next) redirect(`/onboarding/${next}`);
-  const filters = await getFilters(user.id);
+  const [filters, more] = await Promise.all([getFilters(user.id), getFilterSettings(user.id)]);
   if (!filters) redirect("/onboarding/about");
+  const initial = Object.fromEntries(
+    FILTER_FIELDS.map((field) => [
+      field,
+      {
+        values: more.settings[field]?.values ?? [],
+        dealbreaker: more.settings[field]?.dealbreaker ?? false,
+      },
+    ]),
+  ) as Parameters<typeof FiltersForm>[0]["more"]["initial"];
+  const defaults = {
+    showMe: showMeFor(filters.interestedIn) ?? "everyone",
+    ageMin: filters.ageMin,
+    ageMax: filters.ageMax,
+    maxDistanceKm: filters.maxDistanceKm,
+  };
   return (
+    // Keyed by the saved values. Next keeps this page alive between visits, and the form
+    // copies its defaults into state once, so fresh values must rebuild it. Without the
+    // key, reopening Filters showed the values from the previous visit.
     <FiltersForm
-      defaults={{
-        showMe: showMeFor(filters.interestedIn) ?? "everyone",
-        ageMin: filters.ageMin,
-        ageMax: filters.ageMax,
-        maxDistanceKm: filters.maxDistanceKm,
-      }}
+      key={JSON.stringify({ defaults, initial })}
+      defaults={defaults}
+      more={{ initial, canFilter: more.canFilter, myInterests: more.myInterests }}
     />
   );
 }

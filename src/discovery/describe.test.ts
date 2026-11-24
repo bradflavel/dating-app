@@ -53,12 +53,12 @@ describe("lifestyleChips", () => {
 describe("personalityLabel", () => {
   it.each([
     [0, "Introvert"],
-    [33, "Introvert"],
-    [34, "Ambivert"],
-    [66, "Ambivert"],
-    [67, "Extrovert"],
+    [34, "Introvert"],
+    [35, "Ambivert"],
+    [65, "Ambivert"],
+    [66, "Extrovert"],
     [100, "Extrovert"],
-  ])("%i is %s", (value, label) => {
+  ])("%i is %s, the same bands onboarding shows", (value, label) => {
     expect(personalityLabel(value)).toBe(label);
   });
 });

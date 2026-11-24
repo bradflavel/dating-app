@@ -10,6 +10,8 @@ This is a portfolio project: a mobile-first dating web app built mostly by an AI
 - Commit messages: a plain, imperative summary line plus an optional body. **No** `Co-Authored-By`, "Generated with", session links or any other AI attribution trailers. The same applies to PR titles and descriptions.
 - Every phase or feature lands on `main` through a pull request that the owner reviews and merges. Never push directly to `main`.
 - PR descriptions follow `.github/pull_request_template.md`.
+- Small fixes found while testing go on the current (or next) feature branch as their own commits, and are listed in that PR's description under "Also fixes". A fix only gets its own PR when production is actually broken. This keeps the number of merges on `main` down.
+- Branches without database changes can be tested on their Vercel preview before merging. Branches with migrations can't, until previews get their own Neon database branch (ADR 0016).
 
 ## Decisions must be written down
 

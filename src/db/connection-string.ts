@@ -24,3 +24,20 @@ export function withStrictTls(connectionString: string): string {
   if (mode && UPGRADE.has(mode)) url.searchParams.set("sslmode", "verify-full");
   return url.toString();
 }
+
+/**
+ * Which Neon database a connection string points at, for build logs: the endpoint ID
+ * (e.g. "ep-cool-darkness-123456"), which differs for every Neon branch. It's part of the
+ * hostname and useless without the password, so it's safe to log, and it shows whether a
+ * preview deployment got its own database branch (ADR 0016). Never returns credentials.
+ */
+export function databaseEndpoint(connectionString: string): string {
+  let host: string;
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    return "unknown (unparseable connection string)";
+  }
+  const first = host.split(".")[0] ?? "";
+  return /^ep-[a-z0-9-]+$/.test(first) ? first.replace(/-pooler$/, "") : "not a Neon host";
+}

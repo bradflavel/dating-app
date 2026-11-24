@@ -28,15 +28,15 @@ async function AboutStep() {
   const user = await requireUser();
   const { editing } = await guardStep(user.id, "about");
   const profile = await getProfile(user.id);
+  const defaults = {
+    firstName: profile?.firstName ?? user.name.split(" ")[0] ?? "",
+    birthdate: profile?.birthdate ?? "",
+    gender: profile?.gender ?? null,
+    showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
+  };
   return (
-    <AboutForm
-      editing={editing}
-      defaults={{
-        firstName: profile?.firstName ?? user.name.split(" ")[0] ?? "",
-        birthdate: profile?.birthdate ?? "",
-        gender: profile?.gender ?? null,
-        showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
-      }}
-    />
+    // Keyed by the saved values, so the form rebuilds when they change (Next keeps the
+    // page alive between visits, and the form copies its defaults into state once).
+    <AboutForm key={JSON.stringify(defaults)} editing={editing} defaults={defaults} />
   );
 }

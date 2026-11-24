@@ -20,7 +20,9 @@ function createDb() {
     connectionString: withStrictTls(serverEnv().DATABASE_URL),
     max: 5,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 5_000,
+    // Neon's free tier suspends the database after 5 idle minutes, and waking it can take
+    // a few seconds. 5 s occasionally timed out on that first request in production.
+    connectionTimeoutMillis: 15_000,
   });
   attachDatabasePool(pool);
   return { db: drizzle({ client: pool, schema, casing: "snake_case" }), pool };
@@ -38,3 +40,6 @@ export async function resetDbForTests(): Promise<void> {
   if (instance) await instance.pool.end();
   instance = undefined;
 }
+
+/** A transaction handle, for helpers that must run inside a caller's transaction. */
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];

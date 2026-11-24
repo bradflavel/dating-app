@@ -55,3 +55,9 @@ Constraints:
 - **I checked, and previews currently share the production database.** Neon's console says branches are created per Vercel deployment, but PR #7's preview deployed without one, and its health check connected to the production branch. Hence the preview rule above: safe by default, and switched on with one variable once branching works.
 - Until then, preview deployments can read and write production data. That's acceptable while the app has no real users and previews require a Vercel login, but it must be fixed (working preview branching) before any real launch.
 - CI gets slightly slower (a Postgres service container), in exchange for testing against the real engine.
+
+## Update (2026-11-24): preview branching works
+
+The Neon connection in Vercel was missing its "Create database branch for deployment: Preview" option. With it switched on (and the variable prefix kept as `DATABASE`), each preview deployment now gets its own Neon branch. The build log proves it: since this update, the migration script prints the database endpoint each deploy uses, and a preview showed a different endpoint from production's. `PREVIEW_DATABASE_BRANCHING=true` is now set for Preview, so previews apply their own migrations, and branches with database changes can be tested before merging.
+
+One thing remains before a real launch: a preview branch starts as a copy of production's data. That's fine while I'm the only real user, but previews should start from a schema-only or anonymised copy before anyone else signs up.

@@ -36,11 +36,15 @@ async function InterestsStep() {
     groups.set(i.category, list);
   }
 
+  const selected = (profile?.interestIds ?? []).map(String).sort();
   return (
+    // Keyed by the saved values, so the form rebuilds when they change (Next keeps the
+    // page alive between visits, and the form copies its defaults into state once).
     <InterestsForm
+      key={selected.join(",")}
       editing={editing}
       groups={[...groups].map(([category, options]) => ({ category, options }))}
-      selected={(profile?.interestIds ?? []).map(String)}
+      selected={selected}
     />
   );
 }

@@ -43,6 +43,8 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
   const reasons = [
     // Labels keep their own capitals ("AI & robotics"), so they're not lower-cased.
     shared.length > 0 && `You both like ${listOf(shared)}`,
+    person.matchesYourFilters.length > 0 &&
+      `Matches what you're looking for: ${listOf(person.matchesYourFilters)}`,
     `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`,
     `You fit ${person.firstName}'s filters too`,
   ].filter((r): r is string => Boolean(r));

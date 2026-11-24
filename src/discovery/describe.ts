@@ -1,4 +1,10 @@
-import { BODY_TYPES, POLITICS, RELIGIONS } from "@/profile/options";
+import {
+  BODY_TYPES,
+  PERSONALITY_TYPES,
+  POLITICS,
+  RELIGIONS,
+  personalityType,
+} from "@/profile/options";
 
 /**
  * Turns someone's lifestyle answers into the chips on their profile, phrased about them
@@ -40,9 +46,7 @@ const labelIn = (options: readonly { value: string; label: string }[], value: st
 
 export function personalityLabel(personality: number | null): string | undefined {
   if (personality === null) return undefined;
-  if (personality <= 33) return "Introvert";
-  if (personality <= 66) return "Ambivert";
-  return "Extrovert";
+  return labelIn(PERSONALITY_TYPES, personalityType(personality));
 }
 
 export function lifestyleChips(answers: LifestyleAnswers): string[] {

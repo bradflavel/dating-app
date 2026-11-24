@@ -12,10 +12,15 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
-import { withStrictTls } from "../src/db/connection-string.ts";
+import { databaseEndpoint, withStrictTls } from "../src/db/connection-string.ts";
 import { deployMigrationDecision } from "../src/db/migrate-policy.ts";
 
+const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+
 if (process.argv.includes("--on-deploy")) {
+  // Shows which Neon branch this deployment uses, so a preview with its own database
+  // branch can be told apart from one sharing production's (ADR 0016).
+  if (url) console.log(`db:migrate: database endpoint ${databaseEndpoint(url)}.`);
   const decision = deployMigrationDecision(process.env);
   if (!decision.run) {
     console.log(`db:migrate: skipped (${decision.reason}).`);
@@ -24,7 +29,6 @@ if (process.argv.includes("--on-deploy")) {
   console.log(`db:migrate: running (${decision.reason}).`);
 }
 
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (!url) {
   console.error("db:migrate: set DATABASE_URL_UNPOOLED (or DATABASE_URL).");
   process.exit(1);

@@ -28,6 +28,13 @@ export default function HowMatchingWorks() {
         consider, and nobody gets buried by people they wouldn&rsquo;t want to hear from.
       </Section>
 
+      <Section title="Preferences and dealbreakers">
+        You can filter on interests, personality, drinking, smoking, kids, body type, religion and
+        politics. A filter on its own just puts people who match first. Switch on
+        &ldquo;Dealbreaker&rdquo; and only people who match are shown, and that works both ways too.
+        You can only filter on things you&rsquo;ve answered about yourself.
+      </Section>
+
       <Section title="Why you're seeing someone">
         Every profile says why it&rsquo;s in front of you: interests you share, how far away they
         are, and that you fit each other&rsquo;s filters.

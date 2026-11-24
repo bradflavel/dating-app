@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { consents, interests, photos, profileInterests, profiles } from "@/db/schema";
+import { pruneFilters } from "@/discovery/filter-sql";
 import { gendersFor } from "./options";
 import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
 
@@ -76,6 +77,8 @@ export async function saveInterests(userId: string, interestIds: number[]): Prom
     await tx
       .insert(profileInterests)
       .values(interestIds.map((interestId) => ({ userId, interestId })));
+    // Interest filters can only use your own interests (ADR 0021).
+    await pruneFilters(tx, userId);
   });
 }
 
@@ -134,6 +137,9 @@ export async function saveLifestyle(userId: string, input: LifestyleInput): Prom
         lifestyleCompletedAt: sql`coalesce(${profiles.lifestyleCompletedAt}, now())`,
       })
       .where(eq(profiles.userId, userId));
+    // You can only filter on what you've answered, so a cleared answer or withdrawn
+    // consent also removes the matching filter (ADR 0021).
+    await pruneFilters(tx, userId);
   });
 }
 
