@@ -2,8 +2,10 @@
  * Database schema (Drizzle):
  * - auth.ts: Better Auth users, sessions, accounts, verifications, rate limits
  * - profile.ts: profiles, interests catalogue, profile interests, consent log
+ * - photo.ts: profile photos (files live in Vercel Blob)
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
 export * from "./auth";
 export * from "./profile";
+export * from "./photo";
