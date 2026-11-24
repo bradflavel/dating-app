@@ -34,7 +34,7 @@ function personalityLabel(v: number) {
   return "Ambivert";
 }
 
-export function LifestyleForm({ defaults }: { defaults: Defaults }) {
+export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editing: boolean }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitLifestyle, {});
   const [personality, setPersonality] = useState<number | null>(defaults.personality);
   const [drinking, setDrinking] = useState(defaults.drinking);
@@ -189,7 +189,7 @@ export function LifestyleForm({ defaults }: { defaults: Defaults }) {
       </section>
 
       <div className="mt-auto pt-2">
-        <SubmitButton pending={pending}>Continue</SubmitButton>
+        <SubmitButton pending={pending}>{editing ? "Save" : "Continue"}</SubmitButton>
       </div>
     </form>
   );

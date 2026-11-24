@@ -25,10 +25,11 @@ export default function LifestylePage() {
 
 async function LifestyleStep() {
   const user = await requireUser();
-  await guardStep(user.id, "lifestyle");
+  const { editing } = await guardStep(user.id, "lifestyle");
   const [p, consent] = await Promise.all([getProfile(user.id), hasValuesConsent(user.id)]);
   return (
     <LifestyleForm
+      editing={editing}
       defaults={{
         personality: p?.personality ?? null,
         drinking: p?.drinking ?? null,

@@ -9,7 +9,7 @@ const GEO_ERRORS: Record<number, string> = {
   3: "Finding your location took too long. Please try again.",
 };
 
-export function LocationForm() {
+export function LocationForm({ editing }: { editing: boolean }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitLocation, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [coords, setCoords] = useState<{ lat: string; lng: string }>({ lat: "", lng: "" });
@@ -100,7 +100,13 @@ export function LocationForm() {
           disabled={locating || pending}
           className="bg-brand text-on-brand w-full rounded-full px-6 py-3.5 text-base font-semibold transition-opacity disabled:opacity-60"
         >
-          {locating ? "Finding you…" : pending ? "Saving…" : "Use my location"}
+          {locating
+            ? "Finding you…"
+            : pending
+              ? "Saving…"
+              : editing
+                ? "Update my location"
+                : "Use my location"}
         </button>
       </div>
     </form>

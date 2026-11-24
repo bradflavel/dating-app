@@ -10,7 +10,15 @@ import { MAX_INTERESTS, MIN_INTERESTS } from "@/profile/options";
 
 type Group = { category: string; options: { value: string; label: string }[] };
 
-export function InterestsForm({ groups, selected }: { groups: Group[]; selected: string[] }) {
+export function InterestsForm({
+  groups,
+  selected,
+  editing,
+}: {
+  groups: Group[];
+  selected: string[];
+  editing: boolean;
+}) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitInterests, {});
   const [chosen, setChosen] = useState<string[]>(selected);
   const [query, setQuery] = useState("");
@@ -69,7 +77,7 @@ export function InterestsForm({ groups, selected }: { groups: Group[]; selected:
           </p>
         )}
         <SubmitButton pending={pending} disabled={tooFew}>
-          Continue
+          {editing ? "Save" : "Continue"}
         </SubmitButton>
       </div>
     </form>

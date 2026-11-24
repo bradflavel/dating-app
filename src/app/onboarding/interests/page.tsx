@@ -26,7 +26,7 @@ export default function InterestsPage() {
 
 async function InterestsStep() {
   const user = await requireUser();
-  await guardStep(user.id, "interests");
+  const { editing } = await guardStep(user.id, "interests");
   const [profile, all] = await Promise.all([getProfile(user.id), listInterests()]);
 
   const groups = new Map<string, { value: string; label: string }[]>();
@@ -38,6 +38,7 @@ async function InterestsStep() {
 
   return (
     <InterestsForm
+      editing={editing}
       groups={[...groups].map(([category, options]) => ({ category, options }))}
       selected={(profile?.interestIds ?? []).map(String)}
     />

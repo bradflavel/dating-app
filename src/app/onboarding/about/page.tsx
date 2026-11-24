@@ -26,10 +26,11 @@ export default function AboutPage() {
 
 async function AboutStep() {
   const user = await requireUser();
-  await guardStep(user.id, "about");
+  const { editing } = await guardStep(user.id, "about");
   const profile = await getProfile(user.id);
   return (
     <AboutForm
+      editing={editing}
       defaults={{
         firstName: profile?.firstName ?? user.name.split(" ")[0] ?? "",
         birthdate: profile?.birthdate ?? "",

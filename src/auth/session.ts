@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { getAuth } from "./server";
 
 /**
@@ -12,7 +13,8 @@ import { getAuth } from "./server";
  */
 export type CurrentUser = { id: string; name: string; email: string; image: string | null };
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+// Cached per request, so a page whose parts each check the session only looks it up once.
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   // Read the request first. It tells Next this runs at request time, so the build never
   // tries to prerender it, and auth secrets are only needed once a real request arrives.
   const requestHeaders = await headers();
@@ -20,7 +22,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!session) return null;
   const { id, name, email, image } = session.user;
   return { id, name, email, image: image ?? null };
-}
+});
 
 /** Returns the signed-in user, or redirects to the welcome page. */
 export async function requireUser(): Promise<CurrentUser> {
