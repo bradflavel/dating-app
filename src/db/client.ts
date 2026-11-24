@@ -20,7 +20,9 @@ function createDb() {
     connectionString: withStrictTls(serverEnv().DATABASE_URL),
     max: 5,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 5_000,
+    // Neon's free tier suspends the database after 5 idle minutes, and waking it can take
+    // a few seconds. 5 s occasionally timed out on that first request in production.
+    connectionTimeoutMillis: 15_000,
   });
   attachDatabasePool(pool);
   return { db: drizzle({ client: pool, schema, casing: "snake_case" }), pool };
