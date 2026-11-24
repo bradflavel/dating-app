@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@vercel/functions": "^3.11.3",
+    "better-auth": "^1.7.27",
     "drizzle-orm": "^0.45.4",
     "next": "16.4.6",
     "pg": "^8.23.1",
@@ -34,6 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
+    "better-call": "^1.4.6",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
