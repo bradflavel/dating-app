@@ -10,6 +10,8 @@ import {
   DRINKING,
   HEIGHT_CM,
   KIDS,
+  PERSONALITY_TYPES,
+  personalityType,
   POLITICS,
   RELIGIONS,
   SMOKING,
@@ -28,11 +30,8 @@ type Defaults = {
   showValuesOnProfile: boolean;
 };
 
-function personalityLabel(v: number) {
-  if (v < 35) return "Introvert";
-  if (v > 65) return "Extrovert";
-  return "Ambivert";
-}
+const personalityLabel = (v: number) =>
+  PERSONALITY_TYPES.find((p) => p.value === personalityType(v))?.label;
 
 export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editing: boolean }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitLifestyle, {});

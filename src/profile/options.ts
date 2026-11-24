@@ -111,3 +111,21 @@ export const MAX_AGE = 100;
 export const MIN_INTERESTS = 3;
 export const MAX_INTERESTS = 10;
 export const HEIGHT_CM = { min: 120, max: 230 } as const;
+
+/**
+ * Personality is stored as 0 (introvert) to 100 (extrovert) and shown, filtered and
+ * matched in three bands. One definition, so onboarding, profiles and filters agree.
+ */
+export const PERSONALITY_TYPES = options([
+  { value: "introvert", label: "Introvert" },
+  { value: "ambivert", label: "Ambivert" },
+  { value: "extrovert", label: "Extrovert" },
+]);
+export const PERSONALITY_TYPE_VALUES = values(PERSONALITY_TYPES);
+export type PersonalityType = (typeof PERSONALITY_TYPE_VALUES)[number];
+
+export function personalityType(personality: number): PersonalityType {
+  if (personality < 35) return "introvert";
+  if (personality > 65) return "extrovert";
+  return "ambivert";
+}
