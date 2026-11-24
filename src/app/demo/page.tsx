@@ -41,7 +41,8 @@ async function Demo() {
         <p>
           Each batch places {DEMO_BATCH} people within about 45 km of your location. Most fit your
           filters both ways. About one in five deliberately doesn&rsquo;t, so they stay hidden:
-          that&rsquo;s mutual filtering at work.
+          that&rsquo;s mutual filtering at work. About a third have already liked you, so liking
+          them back makes a match.
         </p>
       </div>
       <p className="text-body-m text-fg font-semibold">

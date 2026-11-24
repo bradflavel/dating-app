@@ -3,12 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { SlidersIcon, SparklesIcon } from "@/components/icons";
+import { HeartIcon, SlidersIcon, SparklesIcon } from "@/components/icons";
+import { LikeButtons } from "@/components/likes/like-buttons";
 import { getFilters, listDiscover, touchActivity, type DiscoverPerson } from "@/discovery/data";
 import { SORTS } from "@/discovery/options";
 import { countFilterSettings } from "@/discovery/filters";
 import { isDemoTester } from "@/discovery/testers";
 import { discoverParamsSchema } from "@/discovery/validation";
+import { likeAllowance } from "@/likes/data";
+import { LIKE_WINDOW_HOURS } from "@/likes/options";
 import { onboardingStatus } from "@/profile/guard";
 import { SHOW_ME, showMeFor } from "@/profile/options";
 import { consumeRateLimit } from "@/rate-limit";
@@ -54,10 +57,11 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   await touchActivity(user.id);
 
   const viewer = { id: user.id, email: user.email };
-  const [filters, { total, people }, moreFilters] = await Promise.all([
+  const [filters, { total, people }, moreFilters, allowance] = await Promise.all([
     getFilters(user.id),
     listDiscover(viewer, { sort, pages: page }),
     countFilterSettings(user.id),
+    likeAllowance(user.id),
   ]);
   const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
@@ -84,6 +88,15 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         </p>
         <SortSelect value={sort} options={SORTS} />
       </div>
+      <p
+        className={`text-body-s flex items-center gap-1.5 px-2 ${allowance.remaining > 0 ? "text-fg-brand" : "text-fg-danger"}`}
+        title={`Each like comes back ${LIKE_WINDOW_HOURS} hours after you use it.`}
+      >
+        <HeartIcon size={16} />
+        {allowance.remaining > 0
+          ? `${allowance.remaining} likes left`
+          : `No likes left right now. Each one comes back ${LIKE_WINDOW_HOURS} hours after you used it.`}
+      </p>
 
       {people.length === 0 ? (
         <Empty tester={isDemoTester(user.email)} />
@@ -91,7 +104,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         <ul className="flex flex-col gap-3">
           {people.map((p) => (
             <li key={p.userId}>
-              <PersonCard person={p} />
+              <PersonCard person={p} likesLeft={allowance.remaining} />
             </li>
           ))}
         </ul>
@@ -128,40 +141,43 @@ function reasonLine(p: DiscoverPerson): string {
   return `${n} shared interest${n === 1 ? "" : "s"} · ${some}${n > 2 ? "…" : ""}`;
 }
 
-function PersonCard({ person: p }: { person: DiscoverPerson }) {
+function PersonCard({ person: p, likesLeft }: { person: DiscoverPerson; likesLeft: number }) {
+  // The buttons sit beside the link, not inside it: a link can't contain buttons.
   return (
-    <Link
-      href={`/people/${p.userId}`}
-      className="bg-surface border-border flex gap-4 rounded-xl border p-3"
-    >
-      <div className="bg-muted aspect-3/4 w-28 shrink-0 overflow-hidden rounded-lg">
-        {p.photoId && (
-          // Served by the authenticated /photos route, so not next/image (ADR 0019).
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`/photos/${p.photoId}/thumb`}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        )}
-      </div>
-      <div className="flex min-w-0 flex-col gap-1 py-1">
-        <p className="text-heading-s text-fg font-semibold">
-          {p.firstName}, {p.age}
-          {p.isDemo && (
-            <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
-              Demo
-            </span>
+    <div className="bg-surface border-border relative rounded-xl border">
+      <Link href={`/people/${p.userId}`} className="flex gap-4 rounded-xl p-3">
+        <div className="bg-muted aspect-3/4 w-28 shrink-0 overflow-hidden rounded-lg">
+          {p.photoId && (
+            // Served by the authenticated /photos route, so not next/image (ADR 0019).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/photos/${p.photoId}/thumb`}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+            />
           )}
-        </p>
-        <p className="text-body-s text-fg-muted">{p.distance}</p>
-        <p className="text-body-s text-fg-brand flex gap-1.5">
-          <SparklesIcon size={16} className="mt-0.5 shrink-0" />
-          <span>{reasonLine(p)}</span>
-        </p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1 py-1">
+          <p className="text-heading-s text-fg font-semibold">
+            {p.firstName}, {p.age}
+            {p.isDemo && (
+              <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
+                Demo
+              </span>
+            )}
+          </p>
+          <p className="text-body-s text-fg-muted">{p.distance}</p>
+          <p className="text-body-s text-fg-brand flex gap-1.5">
+            <SparklesIcon size={16} className="mt-0.5 shrink-0" />
+            <span>{reasonLine(p)}</span>
+          </p>
+        </div>
+      </Link>
+      <div className="absolute right-3 bottom-3">
+        <LikeButtons userId={p.userId} name={p.firstName} likesLeft={likesLeft} />
       </div>
-    </Link>
+    </div>
   );
 }
 
