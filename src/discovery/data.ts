@@ -7,13 +7,23 @@ import {
   inArray,
   isNotNull,
   ne,
+  or,
   sql,
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
-import { discoveryFilters, interests, photos, profileInterests, profiles } from "@/db/schema";
+import {
+  discoveryFilters,
+  interests,
+  likes,
+  matches,
+  passes,
+  photos,
+  profileInterests,
+  profiles,
+} from "@/db/schema";
 import { gendersFor, personalityType, type ShowMe } from "@/profile/options";
 import { distanceLabel } from "./distance";
 import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
@@ -83,6 +93,31 @@ function mutuallyVisible(viewer: Viewer): SQL {
 /** Shared interests plus the viewer's (non-dealbreaker) preferences the other person matches. */
 const inCommon = sql<number>`${sharedInterests} + ${preferencesMatched(v, c)}`;
 
+/** The viewer and candidate are matched (ADR 0022). */
+const matchedPair = sql`exists (
+  select 1 from ${matches} m
+  where (m.user_a = ${v.userId} and m.user_b = ${c.userId})
+     or (m.user_a = ${c.userId} and m.user_b = ${v.userId}))`;
+
+/**
+ * Who a viewer can look at (profile pages, photos): anyone they can see in Discover, plus
+ * their matches. A match outlives later filter changes, so people never lose sight of
+ * someone they've matched with. Unmatching and blocking come in Phase 5.
+ */
+function canSee(viewer: Viewer): SQL {
+  return or(
+    mutuallyVisible(viewer),
+    and(eq(v.userId, viewer.id), ne(c.userId, v.userId), matchedPair),
+  )!;
+}
+
+/** Discover's list leaves out people the viewer has already liked, passed or matched. */
+const notYetActedOn = and(
+  sql`not exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`,
+  sql`not exists (select 1 from ${passes} p where p.passer_id = ${v.userId} and p.passed_id = ${c.userId})`,
+  sql`not ${matchedPair}`,
+)!;
+
 const orderFor: Record<Sort, SQL[]> = {
   common: [desc(inCommon), asc(distanceBucket)],
   nearest: [asc(distanceBucket), desc(inCommon)],
@@ -109,7 +144,7 @@ export async function listDiscover(
   { sort, pages }: { sort: Sort; pages: number },
 ): Promise<{ total: number; people: DiscoverPerson[] }> {
   const db = getDb();
-  const where = mutuallyVisible(viewer);
+  const where = and(mutuallyVisible(viewer), notYetActedOn)!;
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
@@ -167,13 +202,26 @@ async function sharedInterestLabels(viewerId: string, userIds: string[]) {
   return result;
 }
 
-/** Whether `ownerId` is someone the viewer can currently see in Discover. */
+/**
+ * Whether `ownerId` is someone the viewer can currently see in Discover. Liking requires
+ * this, so nobody can like a person they couldn't have been shown.
+ */
 export async function isVisibleTo(viewer: Viewer, ownerId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: c.userId })
     .from(v)
     .innerJoin(c, sql`true`)
     .where(and(mutuallyVisible(viewer), eq(c.userId, ownerId)));
+  return Boolean(row);
+}
+
+/** Whether the viewer may look at `ownerId`'s profile and photos: visible, or matched. */
+export async function canSeeProfile(viewer: Viewer, ownerId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: c.userId })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(and(canSee(viewer), eq(c.userId, ownerId)));
   return Boolean(row);
 }
 
@@ -186,10 +234,13 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       age: ageOf(c.birthdate),
       meters,
       viewerMaxDistanceKm: v.maxDistanceKm,
+      matched: sql<boolean>`${matchedPair}`,
+      liked: sql<boolean>`exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`,
+      discoverable: sql<boolean>`${mutuallyVisible(viewer)}`,
     })
     .from(v)
     .innerJoin(c, sql`true`)
-    .where(and(mutuallyVisible(viewer), eq(c.userId, userId)));
+    .where(and(canSee(viewer), eq(c.userId, userId)));
   if (!row) return null;
 
   const [theirInterests, shared, photoRows, matched] = await Promise.all([
@@ -240,6 +291,10 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     interests: theirInterests.map((i) => i.label),
     sharedInterests: shared.get(userId) ?? [],
     matchesYourFilters,
+    matched: row.matched,
+    liked: row.liked,
+    /** Still shown in Discover (a match whose filters changed may not be). */
+    discoverable: row.discoverable,
     lifestyle: {
       personality: p.personality,
       drinking: p.drinking,
