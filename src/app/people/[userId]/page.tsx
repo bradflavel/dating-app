@@ -1,0 +1,148 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { requireUser } from "@/auth/session";
+import { CheckIcon, ChevronLeftIcon, SparklesIcon } from "@/components/icons";
+import { getVisibleProfile } from "@/discovery/data";
+import { lifestyleChips } from "@/discovery/describe";
+import { consumeRateLimit } from "@/rate-limit";
+
+export const metadata: Metadata = { title: "Profile" };
+
+/** Profile views per person per hour (ADR 0020). */
+const PROFILE_VIEWS_PER_HOUR = 300;
+
+export default function PersonPage({ params }: PageProps<"/people/[userId]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-10">
+      <Suspense fallback={<p className="text-body-m text-fg-muted p-6">Loading…</p>}>
+        <Person params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Person({ params }: { params: PageProps<"/people/[userId]">["params"] }) {
+  const { userId } = await params;
+  const user = await requireUser();
+  const limit = await consumeRateLimit(`profile:${user.id}`, PROFILE_VIEWS_PER_HOUR, 3600);
+  if (!limit.allowed) {
+    return (
+      <p role="status" className="text-body-m text-fg-muted p-6">
+        You&rsquo;ve viewed a lot of profiles in the last hour. Try again a bit later.
+      </p>
+    );
+  }
+  // Same rule as Discover: if you can't see them there, the page doesn't exist for you.
+  const person = await getVisibleProfile({ id: user.id, email: user.email }, userId);
+  if (!person) notFound();
+
+  const chips = lifestyleChips(person.lifestyle);
+  const shared = person.sharedInterests;
+  const reasons = [
+    // Labels keep their own capitals ("AI & robotics"), so they're not lower-cased.
+    shared.length > 0 && `You both like ${listOf(shared)}`,
+    `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`,
+    `You fit ${person.firstName}'s filters too`,
+  ].filter((r): r is string => Boolean(r));
+
+  return (
+    <>
+      <div className="relative">
+        <ul
+          aria-label={`${person.firstName}'s photos`}
+          className="flex snap-x snap-mandatory overflow-x-auto"
+        >
+          {person.photoIds.map((id, i) => (
+            <li key={id} className="bg-muted aspect-4/5 w-full shrink-0 snap-center">
+              {/* Served by the authenticated /photos route, so not next/image (ADR 0019). */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/photos/${id}/large`}
+                alt={`${person.firstName}, photo ${i + 1} of ${person.photoIds.length}`}
+                loading={i === 0 ? "eager" : "lazy"}
+                className="size-full object-cover"
+              />
+            </li>
+          ))}
+        </ul>
+        <Link
+          href="/discover"
+          aria-label="Back to Discover"
+          className="bg-inverse/40 text-fg-inverse absolute top-4 left-4 flex size-10 items-center justify-center rounded-full backdrop-blur"
+        >
+          <ChevronLeftIcon size={22} />
+        </Link>
+        {person.photoIds.length > 1 && (
+          <p className="bg-inverse/40 text-fg-inverse absolute right-4 bottom-4 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur">
+            Swipe for {person.photoIds.length - 1} more
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-6 px-6 pt-6">
+        <h1 className="text-heading-l text-fg font-semibold">
+          {person.firstName}, {person.age}
+          {person.isDemo && (
+            <span className="bg-premium-subtle text-fg-premium ml-3 rounded-full px-2.5 py-1 align-middle text-xs font-semibold">
+              Demo profile
+            </span>
+          )}
+        </h1>
+
+        <section className="bg-brand-subtle flex flex-col gap-3 rounded-xl p-5">
+          <h2 className="text-heading-s text-fg flex items-center gap-2 font-semibold">
+            <SparklesIcon className="text-fg-brand" />
+            Why you&rsquo;re seeing {person.firstName}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {reasons.map((r) => (
+              <li key={r} className="text-body-s text-fg flex gap-2">
+                <CheckIcon size={18} className="text-fg-brand mt-0.5 shrink-0" />
+                {r}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {chips.length > 0 && <ChipSection title="Lifestyle & values" items={chips} />}
+        <ChipSection title="Interests" items={person.interests} highlight={shared} />
+      </div>
+    </>
+  );
+}
+
+function listOf(items: string[]): string {
+  return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+function ChipSection({
+  title,
+  items,
+  highlight = [],
+}: {
+  title: string;
+  items: string[];
+  highlight?: string[];
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-heading-s text-fg font-semibold">{title}</h2>
+      <ul className="flex flex-wrap gap-2">
+        {items.map((item) => {
+          const both = highlight.includes(item);
+          return (
+            <li
+              key={item}
+              className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${both ? "border-border-brand bg-brand-subtle text-fg-brand" : "border-border bg-surface text-fg"}`}
+            >
+              {item}
+              {both && <span className="sr-only"> (you share this)</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

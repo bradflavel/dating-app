@@ -17,7 +17,11 @@ export async function GET(_: Request, ctx: RouteContext<"/photos/[photoId]/[vari
   const viewer = await getCurrentUser();
   if (!viewer) return new Response("Sign in to see photos", { status: 401 });
 
-  const file = await getPhotoFile(viewer.id, parsed.data.photoId, parsed.data.variant);
+  const file = await getPhotoFile(
+    { id: viewer.id, email: viewer.email },
+    parsed.data.photoId,
+    parsed.data.variant,
+  );
   if (!file) return new Response("Not found", { status: 404 });
 
   return new Response(file.body, {
