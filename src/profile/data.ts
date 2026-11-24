@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { consents, interests, profileInterests, profiles } from "@/db/schema";
+import { consents, interests, photos, profileInterests, profiles } from "@/db/schema";
 import { gendersFor } from "./options";
 import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
 
@@ -15,7 +15,7 @@ import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
 /** Version of the consent wording shown to the user; recorded with each consent. */
 export const VALUES_CONSENT_POLICY_VERSION = "2026-11-24";
 
-export const ONBOARDING_STEPS = ["about", "interests", "lifestyle", "location"] as const;
+export const ONBOARDING_STEPS = ["about", "photos", "interests", "lifestyle", "location"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export class ProfileNotStartedError extends Error {
@@ -164,6 +164,11 @@ export async function saveLocation(userId: string, input: LocationInput): Promis
 export async function nextOnboardingStep(userId: string): Promise<OnboardingStep | null> {
   const profile = await getProfile(userId);
   if (!profile) return "about";
+  const [{ photoCount }] = await getDb()
+    .select({ photoCount: sql<number>`count(*)::int` })
+    .from(photos)
+    .where(eq(photos.userId, userId));
+  if (photoCount === 0) return "photos";
   if (profile.interestIds.length === 0) return "interests";
   if (!profile.lifestyleCompletedAt) return "lifestyle";
   if (!profile.location) return "location";
