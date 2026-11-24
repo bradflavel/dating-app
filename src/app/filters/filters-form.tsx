@@ -5,8 +5,10 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitFilters } from "@/discovery/actions";
 import { AGE_FILTER, DISTANCE_STEPS_KM } from "@/discovery/options";
+import type { FilterField } from "@/discovery/filter-fields";
 import type { FormState } from "@/profile/actions";
 import { SHOW_ME } from "@/profile/options";
+import { MoreFilters, type FilterState } from "./more-filters";
 
 type Defaults = { showMe: string; ageMin: number; ageMax: number; maxDistanceKm: number };
 
@@ -16,7 +18,18 @@ const AGES = Array.from(
 );
 const DISTANCES = DISTANCE_STEPS_KM.map((d) => ({ value: String(d), label: `${d} km` }));
 
-export function FiltersForm({ defaults }: { defaults: Defaults }) {
+export function FiltersForm({
+  defaults,
+  more,
+}: {
+  defaults: Defaults;
+  more: {
+    initial: FilterState;
+    canFilter: Record<FilterField, boolean>;
+    myInterests: { value: string; label: string }[];
+  };
+}) {
+  const [filters, setFilters] = useState<FilterState>(more.initial);
   const { state, pending, onSubmit } = useFormAction<FormState>(submitFilters, {});
   const [showMe, setShowMe] = useState<string | null>(defaults.showMe);
   const [ageMin, setAgeMin] = useState(defaults.ageMin);
@@ -59,6 +72,14 @@ export function FiltersForm({ defaults }: { defaults: Defaults }) {
         value={distance}
         onChange={setDistance}
         error={e.maxDistanceKm}
+      />
+
+      <MoreFilters
+        state={filters}
+        onChange={(field, next) => setFilters((s) => ({ ...s, [field]: next }))}
+        canFilter={more.canFilter}
+        myInterests={more.myInterests}
+        errors={e}
       />
 
       {e.form && (
