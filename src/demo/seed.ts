@@ -1,0 +1,263 @@
+import "server-only";
+import { randomInt, randomUUID } from "node:crypto";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
+import sharp from "sharp";
+import { getDb } from "@/db/client";
+import { interests, photos, profileInterests, profiles, users } from "@/db/schema";
+import { DISTANCE_STEPS_KM, type DistanceKm } from "@/discovery/options";
+import { addPhoto, photoPath } from "@/photos/data";
+import { PHOTO_VARIANTS } from "@/photos/limits";
+import { photoStorage } from "@/photos/storage";
+import { coarsen } from "@/profile/data";
+import {
+  BODY_TYPE_VALUES,
+  DRINKING_VALUES,
+  GENDER_VALUES,
+  KIDS_VALUES,
+  SMOKING_VALUES,
+  type Gender,
+} from "@/profile/options";
+import { ageOn } from "@/profile/validation";
+
+/**
+ * Fake profiles for trying Discover on a real deployment (ADR 0020). They're flagged
+ * `isDemo`, which the Discover rule hides from everyone except testers, and they have no
+ * login (no account or session rows), so nobody can sign in as one. Photos are generated
+ * colour gradients: no faces, nothing that could be mistaken for a real person.
+ */
+
+export const DEMO_BATCH = 30;
+export const MAX_DEMO_PROFILES = 90;
+const ID_PREFIX = "demo_";
+
+const NAMES: Record<Gender, string[]> = {
+  woman: [
+    "Maya",
+    "Priya",
+    "Aroha",
+    "Sophie",
+    "Mei",
+    "Isla",
+    "Hana",
+    "Olivia",
+    "Ana",
+    "Zara",
+    "Ruby",
+    "Leilani",
+    "Amira",
+    "Grace",
+    "Tui",
+    "Chloe",
+    "Nadia",
+    "Emma",
+  ],
+  man: [
+    "Liam",
+    "Tama",
+    "Noah",
+    "Arjun",
+    "Kai",
+    "Mateo",
+    "Oliver",
+    "Wiremu",
+    "Ethan",
+    "Hiro",
+    "Sam",
+    "Ben",
+    "Rawiri",
+    "Leo",
+    "Omar",
+    "Jack",
+    "Finn",
+    "Jordan",
+  ],
+  nonbinary: ["Alex", "Riley", "Sky", "Quinn", "Rowan", "Jesse"],
+};
+
+const pick = <T>(items: readonly T[]): T => items[randomInt(items.length)];
+const chance = (p: number) => randomInt(1000) < p * 1000;
+const between = (min: number, max: number) => min + randomInt(max - min + 1);
+const clampAge = (n: number) => Math.min(100, Math.max(18, n));
+
+function shuffled<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** A point `km` away from (lat, lng) in a random direction, rounded like real ones. */
+function nearby(lat: number, lng: number, km: number) {
+  const bearing = (randomInt(360) * Math.PI) / 180;
+  const dLat = (km / 111.32) * Math.cos(bearing);
+  const dLng = (km / (111.32 * Math.cos((lat * Math.PI) / 180))) * Math.sin(bearing);
+  return { lat: coarsen(lat + dLat), lng: coarsen(lng + dLng) };
+}
+
+function birthdateForAge(age: number): string {
+  const today = new Date();
+  const d = new Date(
+    Date.UTC(today.getUTCFullYear() - age - 1, today.getUTCMonth(), today.getUTCDate()),
+  );
+  d.setUTCDate(d.getUTCDate() + between(1, 360));
+  return d.toISOString().slice(0, 10);
+}
+
+/** A clearly artificial photo: a two-colour gradient with a soft circle. */
+async function gradientPhoto(): Promise<Buffer> {
+  const hue = randomInt(360);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(${hue},75%,72%)"/>
+      <stop offset="1" stop-color="hsl(${(hue + 50) % 360},55%,38%)"/>
+    </linearGradient></defs>
+    <rect width="900" height="1200" fill="url(#g)"/>
+    <circle cx="${between(250, 650)}" cy="${between(350, 850)}" r="${between(140, 260)}" fill="white" fill-opacity="0.18"/>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+type Tester = {
+  gender: Gender;
+  interestedIn: Gender[];
+  birthdate: string;
+  location: { x: number; y: number };
+};
+
+async function testerProfile(userId: string): Promise<Tester | null> {
+  const [row] = await getDb()
+    .select({
+      gender: profiles.gender,
+      interestedIn: profiles.interestedIn,
+      birthdate: profiles.birthdate,
+      location: profiles.location,
+      done: profiles.onboardingCompletedAt,
+    })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  if (!row?.done || !row.location) return null;
+  return { ...row, location: row.location };
+}
+
+export async function countDemoProfiles(): Promise<number> {
+  const [row] = await getDb()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(profiles)
+    .where(eq(profiles.isDemo, true));
+  return row.n;
+}
+
+export class DemoSeedError extends Error {}
+
+/**
+ * Creates a batch of demo profiles around a tester. Most fit the tester's filters both
+ * ways; about one in five deliberately doesn't (wrong age range, too far for them, or not
+ * interested in the tester's gender), so mutual filtering can be seen working.
+ */
+export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
+  const tester = await testerProfile(testerId);
+  if (!tester) throw new DemoSeedError("Finish onboarding (including location) first.");
+  if ((await countDemoProfiles()) + count > MAX_DEMO_PROFILES) {
+    throw new DemoSeedError(`There can be at most ${MAX_DEMO_PROFILES} demo profiles.`);
+  }
+
+  const db = getDb();
+  const catalogue = await db.select({ id: interests.id }).from(interests);
+  const testerInterests = (
+    await db
+      .select({ id: profileInterests.interestId })
+      .from(profileInterests)
+      .where(eq(profileInterests.userId, testerId))
+  ).map((r) => r.id);
+  const testerAge = ageOn(tester.birthdate);
+
+  const created: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const misfit = chance(0.2) ? pick(["age", "distance", "gender"] as const) : null;
+    const gender = pick(tester.interestedIn);
+    const interestedIn: Gender[] =
+      misfit === "gender"
+        ? GENDER_VALUES.filter((g) => g !== tester.gender)
+        : chance(0.3)
+          ? [...GENDER_VALUES]
+          : [tester.gender];
+    const age = clampAge(testerAge + between(-8, 8));
+    const [ageMin, ageMax] =
+      misfit === "age" && testerAge > 25
+        ? [18, Math.max(18, testerAge - 3)]
+        : [
+            clampAge(Math.min(age, testerAge) - between(2, 8)),
+            clampAge(Math.max(age, testerAge) + between(2, 8)),
+          ];
+    const km =
+      misfit === "distance"
+        ? between(8, 20)
+        : pick([between(1, 5), between(1, 5), between(5, 25), between(5, 25), between(25, 45)]);
+    const maxDistanceKm: DistanceKm =
+      misfit === "distance" ? 5 : pick(DISTANCE_STEPS_KM.filter((d) => d >= 50));
+    const { lat, lng } = nearby(tester.location.y, tester.location.x, km);
+
+    const id = `${ID_PREFIX}${randomUUID()}`;
+    const firstName = pick(NAMES[gender]);
+    await db.insert(users).values({ id, name: firstName, email: `${id}@demo.invalid` });
+    await db.insert(profiles).values({
+      userId: id,
+      firstName,
+      birthdate: birthdateForAge(age),
+      gender,
+      interestedIn,
+      personality: between(0, 100),
+      drinking: pick(DRINKING_VALUES.filter((v) => v !== "prefer_not_to_say")),
+      smoking: pick(SMOKING_VALUES.filter((v) => v !== "prefer_not_to_say")),
+      kids: pick(KIDS_VALUES.filter((v) => v !== "prefer_not_to_say")),
+      bodyType: chance(0.6)
+        ? pick(BODY_TYPE_VALUES.filter((v) => v !== "prefer_not_to_say"))
+        : null,
+      heightCm: between(152, 195),
+      location: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`,
+      locationUpdatedAt: sql`now()`,
+      lifestyleCompletedAt: sql`now()`,
+      onboardingCompletedAt: sql`now()`,
+      ageMin: Math.min(ageMin, ageMax),
+      ageMax: Math.max(ageMin, ageMax),
+      maxDistanceKm,
+      lastActiveAt: sql`now() - make_interval(hours => ${between(0, 240)})`,
+      createdAt: sql`now() - make_interval(days => ${between(0, 60)})`,
+      isDemo: true,
+    });
+    const shared = shuffled(testerInterests).slice(
+      0,
+      between(0, Math.min(3, testerInterests.length)),
+    );
+    const others = shuffled(catalogue.map((r) => r.id).filter((x) => !shared.includes(x)));
+    const chosen = [...shared, ...others.slice(0, between(3, 8) - shared.length)];
+    await db
+      .insert(profileInterests)
+      .values(chosen.map((interestId) => ({ userId: id, interestId })));
+    await addPhoto(id, await gradientPhoto());
+    created.push(id);
+  }
+  return created.length;
+}
+
+/** Deletes every demo profile and its stored photos. Real profiles are never touched. */
+export async function removeDemoProfiles(): Promise<number> {
+  const db = getDb();
+  const demo = await db
+    .select({ id: profiles.userId })
+    .from(profiles)
+    .where(and(eq(profiles.isDemo, true), like(profiles.userId, `${ID_PREFIX}%`)));
+  const ids = demo.map((d) => d.id);
+  if (ids.length === 0) return 0;
+  const photoRows = await db
+    .select({ id: photos.id })
+    .from(photos)
+    .where(inArray(photos.userId, ids));
+  await photoStorage()
+    .delete(photoRows.flatMap((p) => PHOTO_VARIANTS.map((v) => photoPath(p.id, v))))
+    .catch((error: unknown) => console.error("Couldn't delete some demo photo files", error));
+  await db.delete(users).where(inArray(users.id, ids));
+  return ids.length;
+}

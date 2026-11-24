@@ -1,0 +1,91 @@
+// @vitest-environment node
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getDb, resetDbForTests } from "@/db/client";
+import { profiles, users } from "@/db/schema";
+import { listDiscover } from "@/discovery/data";
+import { resetServerEnvForTests } from "@/env";
+import { memoryStorage, setPhotoStorageForTests } from "@/photos/storage";
+import { createTestDatabase, type TestDatabase } from "@/test/database";
+import { countDemoProfiles, createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
+
+const adminUrl = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!adminUrl)("demo profiles (real Postgres)", () => {
+  let database: TestDatabase;
+  const storage = memoryStorage();
+  const savedUrl = process.env.DATABASE_URL;
+  const savedTesters = process.env.DEMO_TESTER_EMAILS;
+
+  beforeAll(async () => {
+    database = await createTestDatabase(adminUrl!);
+    process.env.DATABASE_URL = database.url;
+    resetServerEnvForTests();
+    await resetDbForTests();
+    setPhotoStorageForTests(storage);
+  }, 60_000);
+
+  afterAll(async () => {
+    setPhotoStorageForTests(undefined);
+    if (savedTesters === undefined) delete process.env.DEMO_TESTER_EMAILS;
+    else process.env.DEMO_TESTER_EMAILS = savedTesters;
+    await resetDbForTests();
+    if (savedUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = savedUrl;
+    resetServerEnvForTests();
+    await database?.drop();
+  });
+
+  async function realPerson(onboarded = true) {
+    const id = randomUUID();
+    const email = `${id}@example.com`;
+    await getDb().insert(users).values({ id, name: "Real", email });
+    await getDb()
+      .insert(profiles)
+      .values({
+        userId: id,
+        firstName: "Real",
+        birthdate: "1992-06-10",
+        gender: "man",
+        interestedIn: ["woman"],
+        location: sql`ST_SetSRID(ST_MakePoint(170.5, -45.87), 4326)`,
+        onboardingCompletedAt: onboarded ? sql`now()` : null,
+      });
+    return { id, email };
+  }
+
+  it("needs a finished profile to place demo people around", async () => {
+    const unfinished = await realPerson(false);
+    await expect(createDemoProfiles(unfinished.id, 1)).rejects.toBeInstanceOf(DemoSeedError);
+  });
+
+  it("creates demo people only testers can see, and removes them completely", async () => {
+    const tester = await realPerson();
+    const someoneElse = await realPerson();
+    process.env.DEMO_TESTER_EMAILS = tester.email;
+
+    expect(await createDemoProfiles(tester.id, 30)).toBe(30);
+    expect(await countDemoProfiles()).toBe(30);
+    expect(storage.files.size).toBe(60); // two stored sizes per generated photo
+
+    const seen = await listDiscover(tester, { sort: "common", pages: 5 });
+    expect(seen.people.every((p) => p.isDemo)).toBe(true);
+    // Most fit both ways; roughly one in five deliberately doesn't.
+    expect(seen.total).toBeGreaterThan(10);
+    expect(seen.total).toBeLessThanOrEqual(30);
+
+    expect((await listDiscover(someoneElse, { sort: "common", pages: 5 })).total).toBe(0);
+
+    expect(await removeDemoProfiles()).toBe(30);
+    expect(await countDemoProfiles()).toBe(0);
+    expect(storage.files.size).toBe(0);
+    // Real people are untouched.
+    expect(await getDb().select().from(users).where(eq(users.id, tester.id))).toHaveLength(1);
+  }, 60_000);
+
+  it("caps how many demo profiles can exist", async () => {
+    const tester = await realPerson();
+    await expect(createDemoProfiles(tester.id, 91)).rejects.toThrow(/at most/);
+  });
+});
