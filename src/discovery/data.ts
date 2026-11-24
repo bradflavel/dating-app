@@ -13,9 +13,11 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
-import { interests, photos, profileInterests, profiles } from "@/db/schema";
-import { gendersFor, type ShowMe } from "@/profile/options";
+import { discoveryFilters, interests, photos, profileInterests, profiles } from "@/db/schema";
+import { gendersFor, personalityType, type ShowMe } from "@/profile/options";
 import { distanceLabel } from "./distance";
+import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
+import { matchesFilter, meetsDealbreakers, preferencesMatched } from "./filter-sql";
 import { INACTIVE_AFTER_DAYS, PAGE_SIZE, type DistanceKm, type Sort } from "./options";
 import { isDemoTester } from "./testers";
 
@@ -33,6 +35,8 @@ export type Viewer = { id: string; email: string };
 
 const v = alias(profiles, "v");
 const c = alias(profiles, "c");
+/** Filter rows are always aliased `f`, which the SQL in filter-sql.ts refers to. */
+const f = alias(discoveryFilters, "f");
 
 const ageOf = (birthdate: SQLWrapper) =>
   sql<number>`extract(year from age(current_date, ${birthdate}))::int`;
@@ -69,13 +73,19 @@ function mutuallyVisible(viewer: Viewer): SQL {
     sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
     sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`,
     sql`ST_DWithin(${c.location}::geography, ${v.location}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
+    // Deeper filters (ADR 0021): each person's dealbreakers must be met by the other.
+    meetsDealbreakers(v, c),
+    meetsDealbreakers(c, v),
     isDemoTester(viewer.email) ? undefined : eq(c.isDemo, false),
   )!;
 }
 
+/** Shared interests plus the viewer's (non-dealbreaker) preferences the other person matches. */
+const inCommon = sql<number>`${sharedInterests} + ${preferencesMatched(v, c)}`;
+
 const orderFor: Record<Sort, SQL[]> = {
-  common: [desc(sharedInterests), asc(distanceBucket)],
-  nearest: [asc(distanceBucket), desc(sharedInterests)],
+  common: [desc(inCommon), asc(distanceBucket)],
+  nearest: [asc(distanceBucket), desc(inCommon)],
   newest: [desc(c.createdAt)],
   active: [desc(c.lastActiveAt)],
 };
@@ -182,7 +192,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     .where(and(mutuallyVisible(viewer), eq(c.userId, userId)));
   if (!row) return null;
 
-  const [theirInterests, shared, photoRows] = await Promise.all([
+  const [theirInterests, shared, photoRows, matched] = await Promise.all([
     db
       .select({ label: interests.label })
       .from(profileInterests)
@@ -195,8 +205,30 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       .from(photos)
       .where(eq(photos.userId, userId))
       .orderBy(asc(photos.position)),
+    db
+      .select({ field: f.field })
+      .from(f)
+      .innerJoin(profiles, eq(profiles.userId, userId))
+      .where(and(eq(f.userId, viewer.id), matchesFilter(profiles))),
   ]);
   const p = row.profile;
+  const answers: Record<Exclude<FilterField, "interests">, string | null> = {
+    personality: p.personality === null ? null : personalityType(p.personality),
+    drinking: p.drinking,
+    smoking: p.smoking,
+    kids: p.kids,
+    body_type: p.bodyType,
+    religion: p.religion,
+    politics: p.politics,
+  };
+  // Which of the viewer's filters this person matches, worded about them. Religion and
+  // politics are only named if their owner chose to show them (ADR 0021).
+  const matchesYourFilters = matched
+    .map((m) => m.field)
+    .filter((f): f is Exclude<FilterField, "interests"> => f !== "interests")
+    .filter((f) => !SENSITIVE_FILTER_FIELDS.includes(f) || p.showValuesOnProfile)
+    .map((f) => answerLabel(f, answers[f] ?? ""))
+    .filter((label): label is string => Boolean(label));
   return {
     userId: p.userId,
     firstName: p.firstName,
@@ -207,6 +239,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     photoIds: photoRows.map((r) => r.id),
     interests: theirInterests.map((i) => i.label),
     sharedInterests: shared.get(userId) ?? [],
+    matchesYourFilters,
     lifestyle: {
       personality: p.personality,
       drinking: p.drinking,

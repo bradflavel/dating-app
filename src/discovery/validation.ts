@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SHOW_ME_VALUES } from "@/profile/options";
+import { FILTER_FIELDS } from "./filter-fields";
 import { AGE_FILTER, DEFAULT_SORT, DISTANCE_STEPS_KM, SORT_VALUES } from "./options";
 
 /** Discover filters as submitted from the filters page. The server always re-checks. */
@@ -18,6 +19,20 @@ export const filtersSchema = z
     message: "The oldest age can't be younger than the youngest",
   });
 export type FiltersInput = z.infer<typeof filtersSchema>;
+
+/**
+ * The deeper filters' shape. Which values are allowed depends on the person's own answers
+ * and interests, so that's checked in the data layer (src/discovery/filters.ts).
+ */
+export const filterSettingsSchema = z
+  .array(
+    z.object({
+      field: z.enum(FILTER_FIELDS),
+      values: z.array(z.string().min(1).max(40)).max(30),
+      dealbreaker: z.boolean(),
+    }),
+  )
+  .refine((s) => new Set(s.map((x) => x.field)).size === s.length, "Each filter once");
 
 /** Discover's URL parameters. Anything unexpected falls back to the defaults. */
 export const MAX_PAGES = 10;
