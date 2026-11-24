@@ -40,3 +40,6 @@ export async function resetDbForTests(): Promise<void> {
   if (instance) await instance.pool.end();
   instance = undefined;
 }
+
+/** A transaction handle, for helpers that must run inside a caller's transaction. */
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
