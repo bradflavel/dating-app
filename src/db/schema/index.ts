@@ -6,6 +6,7 @@
  * - rate-limit.ts: rate limit counters for app features
  * - discovery.ts: deeper Discover filters
  * - likes.ts: likes, passes and matches
+ * - chat.ts: messages between matches
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
@@ -15,3 +16,4 @@ export * from "./photo";
 export * from "./rate-limit";
 export * from "./discovery";
 export * from "./likes";
+export * from "./chat";
