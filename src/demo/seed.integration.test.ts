@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/db/client";
-import { profiles, users } from "@/db/schema";
+import { likes, profiles, users } from "@/db/schema";
 import { listDiscover } from "@/discovery/data";
 import { resetServerEnvForTests } from "@/env";
 import { memoryStorage, setPhotoStorageForTests } from "@/photos/storage";
@@ -76,6 +76,11 @@ describe.skipIf(!adminUrl)("demo profiles (real Postgres)", () => {
     expect(seen.total).toBeLessThanOrEqual(30);
 
     expect((await listDiscover(someoneElse, { sort: "common", pages: 5 })).total).toBe(0);
+
+    // Some have already liked the tester, so matches can be tried.
+    const preLiked = await getDb().select().from(likes).where(eq(likes.likedId, tester.id));
+    expect(preLiked.length).toBeGreaterThan(0);
+    expect(preLiked.length).toBeLessThan(30);
 
     expect(await removeDemoProfiles()).toBe(30);
     expect(await countDemoProfiles()).toBe(0);
