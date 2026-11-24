@@ -78,7 +78,7 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
 
   it("seeds the interests catalogue", async () => {
     const all = await listInterests();
-    expect(all.length).toBeGreaterThanOrEqual(50);
+    expect(all.length).toBeGreaterThanOrEqual(120);
     expect(all.map((i) => i.slug)).toContain("hiking");
   });
 
@@ -244,6 +244,6 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
     ]);
     expect(leftovers.map((rows) => rows.length)).toEqual([0, 0]);
     // The shared catalogue is untouched.
-    expect((await getDb().select().from(interests)).length).toBeGreaterThanOrEqual(50);
+    expect((await getDb().select().from(interests)).length).toBeGreaterThanOrEqual(120);
   });
 });

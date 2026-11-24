@@ -8,6 +8,8 @@ type Common = {
   hint?: string;
   options: readonly Option[];
   error?: string;
+  /** Visually hides options (e.g. filtered by a search) while keeping them in the form. */
+  isHidden?: (option: Option) => boolean;
 };
 
 type SingleProps = Common & {
@@ -28,7 +30,7 @@ type MultipleProps = Common & {
  * screen-reader behaviour; the chip styling comes from the input's checked state.
  */
 export function ChoiceChips(props: SingleProps | MultipleProps) {
-  const { name, legend, hint, options, error } = props;
+  const { name, legend, hint, options, error, isHidden } = props;
   const errorId = error ? `${name}-error` : undefined;
 
   const isChecked = (v: string) => (props.multiple ? props.value.includes(v) : props.value === v);
@@ -57,6 +59,7 @@ export function ChoiceChips(props: SingleProps | MultipleProps) {
           return (
             <label
               key={o.value}
+              hidden={isHidden?.(o)}
               className="border-border bg-surface text-fg has-checked:border-border-brand has-checked:bg-brand-subtle has-checked:text-fg-brand has-focus-visible:ring-border-brand has-disabled:text-fg-subtle cursor-pointer rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors select-none has-focus-visible:ring-2 has-disabled:cursor-not-allowed has-disabled:opacity-60"
             >
               <input
