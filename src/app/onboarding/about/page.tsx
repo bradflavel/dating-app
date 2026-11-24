@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { requireUser } from "@/auth/session";
+import { getProfile } from "@/profile/data";
+import { guardStep } from "@/profile/guard";
+import { showMeFor } from "@/profile/options";
+import { StepHeader } from "../step-header";
+import { AboutForm } from "./about-form";
+
+export const metadata: Metadata = { title: "About you" };
+
+export default function AboutPage() {
+  return (
+    <>
+      <StepHeader
+        step={1}
+        title="About you"
+        subtitle="Only your first name and age appear on your profile."
+      />
+      <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
+        <AboutStep />
+      </Suspense>
+    </>
+  );
+}
+
+async function AboutStep() {
+  const user = await requireUser();
+  await guardStep(user.id, "about");
+  const profile = await getProfile(user.id);
+  return (
+    <AboutForm
+      defaults={{
+        firstName: profile?.firstName ?? user.name.split(" ")[0] ?? "",
+        birthdate: profile?.birthdate ?? "",
+        gender: profile?.gender ?? null,
+        showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
+      }}
+    />
+  );
+}
