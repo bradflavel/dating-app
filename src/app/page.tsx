@@ -20,7 +20,11 @@ export default function Welcome() {
 }
 
 async function WelcomeActions() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser().catch((error: unknown) => {
+    // A misconfigured or unreachable auth backend shouldn't take down the landing page.
+    console.error("Welcome: session check failed:", error instanceof Error ? error.name : error);
+    return null;
+  });
   if (!user) return <SignInButton />;
   return (
     <Link
