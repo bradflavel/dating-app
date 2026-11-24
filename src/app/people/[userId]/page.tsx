@@ -127,6 +127,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
           <LikeButtons
             userId={person.userId}
             name={person.firstName}
+            photoId={person.photoIds[0] ?? null}
             size="large"
             likesLeft={(await likeAllowance(user.id)).remaining}
             afterPass="/discover"

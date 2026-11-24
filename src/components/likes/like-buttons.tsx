@@ -3,20 +3,23 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { HeartIcon, XIcon } from "@/components/icons";
 import { like, pass, type LikeResult } from "@/likes/actions";
+import { MatchDialog } from "./match-dialog";
 
 /**
- * Pass and like (Figma "Discover" cards and "Profile detail"). A like that's returned goes
- * to the Matches tab to celebrate; anything else updates the page in place.
+ * Pass and like (Figma "Discover" cards and "Profile detail"). A match opens the
+ * "It's a match" pop-up over the current page; anything else updates the page in place.
  */
 export function LikeButtons({
   userId,
   name,
+  photoId,
   size = "card",
   likesLeft,
   afterPass,
 }: {
   userId: string;
   name: string;
+  photoId: string | null;
   size?: "card" | "large";
   likesLeft: number;
   /** Where to go after passing (profile pages go back to Discover). */
@@ -25,6 +28,7 @@ export function LikeButtons({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [matched, setMatched] = useState(false);
 
   function run(action: () => Promise<LikeResult>, next: (r: LikeResult) => void) {
     setError(null);
@@ -62,7 +66,7 @@ export function LikeButtons({
           onClick={() =>
             run(
               () => like(userId),
-              (r) => r.matched && router.push(`/matches?new=${encodeURIComponent(userId)}`),
+              (r) => r.matched && setMatched(true),
             )
           }
           className={`${button} bg-brand text-on-brand`}
@@ -74,6 +78,17 @@ export function LikeButtons({
         <p role="alert" className="text-fg-danger text-body-s max-w-56 text-right">
           {error}
         </p>
+      )}
+      {matched && (
+        <MatchDialog
+          userId={userId}
+          name={name}
+          photoId={photoId}
+          onClose={() => {
+            setMatched(false);
+            router.refresh();
+          }}
+        />
       )}
     </div>
   );

@@ -3,46 +3,30 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { HeartIcon } from "@/components/icons";
 import { listMatches } from "@/likes/data";
 import { onboardingStatus } from "@/profile/guard";
 
 export const metadata: Metadata = { title: "Matches" };
 
-export default function MatchesPage({ searchParams }: PageProps<"/matches">) {
+export default function MatchesPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pt-6">
       <h1 className="font-display text-display-l text-fg px-2 font-semibold">Matches</h1>
       <Suspense fallback={<p className="text-body-m text-fg-muted px-2">Loading…</p>}>
-        <Matches searchParams={searchParams} />
+        <Matches />
       </Suspense>
     </main>
   );
 }
 
-async function Matches({ searchParams }: { searchParams: PageProps<"/matches">["searchParams"] }) {
+async function Matches() {
   const user = await requireUser();
   const next = await onboardingStatus(user.id);
   if (next) redirect(`/onboarding/${next}`);
-  const { new: newId } = await searchParams;
   const all = await listMatches(user.id);
-  // Only celebrate a match that really exists for this person.
-  const fresh = typeof newId === "string" ? all.find((m) => m.userId === newId) : undefined;
 
   return (
     <>
-      {fresh && (
-        <section
-          role="status"
-          className="bg-brand text-on-brand flex flex-col items-center gap-2 rounded-xl p-6 text-center"
-        >
-          <HeartIcon size={32} />
-          <p className="font-display text-display-l font-semibold">It&rsquo;s a match</p>
-          <p className="text-body-m">You and {fresh.firstName} like each other.</p>
-          <p className="text-body-s opacity-90">Messaging is coming soon.</p>
-        </section>
-      )}
-
       {all.length === 0 ? (
         <div className="bg-subtle flex flex-col gap-2 rounded-xl p-5">
           <p className="text-body-m text-fg font-semibold">No matches yet</p>

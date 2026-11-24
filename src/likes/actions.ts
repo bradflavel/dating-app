@@ -28,7 +28,9 @@ export async function like(targetId: string): Promise<LikeResult> {
   if (slow) return { error: slow };
   try {
     const { matched } = await likePerson({ id: user.id, email: user.email }, targetId);
-    refresh();
+    // On a match the page waits until the "It's a match" pop-up is closed, so the card
+    // doesn't vanish from under it. The browser refreshes then.
+    if (!matched) refresh();
     return { matched };
   } catch (error) {
     if (error instanceof LikeLimitError || error instanceof NotAvailableError) {

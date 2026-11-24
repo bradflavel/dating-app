@@ -22,7 +22,8 @@
 - **A like back creates a match** in the same transaction, stored once per pair with the ids in a fixed order, which a check constraint enforces. Liking again is harmless.
 - **Both people's profile rows are locked, in id order, while a like is processed.** That serialises one person's likes, so racing requests can't pass the limit, and it makes two people liking each other at the same instant see each other's like, so the match is never missed. A test reproduces that race. Without the second lock it fails, and with it it passes.
 - **Passing is private.** It takes someone out of your Discover list, they aren't told, and they can still see you. Liking someone you'd passed on replaces the pass. Undoing a pass is a Premium feature in Phase 6.
-- **Discover's list leaves out anyone you've liked, passed or matched.** A match lives in the new Matches tab.
+- **A match opens an "It's a match" pop-up over the page you liked from,** rather than taking you to another screen, so browsing isn't interrupted. It offers "View profile" or "Keep browsing" ("Send a message" comes with Phase 5).
+- **Discover's list leaves out anyone you've liked, passed or matched.** Matches are listed in the new Matches tab.
 - **A match outlives filter changes.** Matched people can always see each other's profile and photos, even if one of them later changes their filters. This is a deliberate exception to the visibility rule, kept in the same place (`canSee` in `src/discovery/data.ts`). Unmatching and blocking come with Phase 5's safety tools.
 - **The per-minute rate limit** (30 likes and passes a minute) applies to everyone, Premium included, as ADR 0013 says.
 - **"See who liked you" stays a Premium feature** (Phase 6). Until then, you only learn about a like when it becomes a match.

@@ -175,7 +175,12 @@ function PersonCard({ person: p, likesLeft }: { person: DiscoverPerson; likesLef
         </div>
       </Link>
       <div className="absolute right-3 bottom-3">
-        <LikeButtons userId={p.userId} name={p.firstName} likesLeft={likesLeft} />
+        <LikeButtons
+          userId={p.userId}
+          name={p.firstName}
+          photoId={p.photoId}
+          likesLeft={likesLeft}
+        />
       </div>
     </div>
   );
