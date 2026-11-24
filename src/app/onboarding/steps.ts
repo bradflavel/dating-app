@@ -1,6 +1,7 @@
-/** Onboarding routes in order. Photos (Phase 3d) will be inserted as step 2. */
+/** Onboarding routes in order. */
 export const ONBOARDING_STEP_PATHS = [
   "/onboarding/about",
+  "/onboarding/photos",
   "/onboarding/interests",
   "/onboarding/lifestyle",
   "/onboarding/location",

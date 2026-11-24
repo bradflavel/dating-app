@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { listPhotos } from "@/photos/data";
 import { getProfile, listInterests, nextOnboardingStep } from "@/profile/data";
 import { ageOn } from "@/profile/validation";
 import { SignOutButton } from "./sign-out-button";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Home" };
 // Each onboarding step doubles as the editor for its section. Saving returns here.
 const EDIT_SECTIONS = [
   { label: "About you", href: "/onboarding/about" },
+  { label: "Photos", href: "/onboarding/photos" },
   { label: "Interests", href: "/onboarding/interests" },
   { label: "Lifestyle & values", href: "/onboarding/lifestyle" },
   { label: "Location", href: "/onboarding/location" },
@@ -33,7 +35,11 @@ async function Account() {
   const next = await nextOnboardingStep(user.id);
   if (next) redirect(`/onboarding/${next}`);
 
-  const [profile, catalogue] = await Promise.all([getProfile(user.id), listInterests()]);
+  const [profile, catalogue, photos] = await Promise.all([
+    getProfile(user.id),
+    listInterests(),
+    listPhotos(user.id),
+  ]);
   if (!profile) redirect("/onboarding/about");
   const labels = new Map(catalogue.map((i) => [i.id, i.label]));
 
@@ -42,12 +48,22 @@ async function Account() {
       <h1 className="font-display text-display-l text-fg font-semibold">Hi, {profile.firstName}</h1>
       <div className="bg-surface border-border flex flex-col gap-4 rounded-xl border p-5">
         <div className="flex items-center gap-4">
-          <span
-            aria-hidden
-            className="bg-brand-subtle text-fg-brand flex size-12 items-center justify-center rounded-full text-lg font-bold"
-          >
-            {profile.firstName.charAt(0).toUpperCase()}
-          </span>
+          {photos[0] ? (
+            // Served by the authenticated /photos route, so not next/image (ADR 0019).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/photos/${photos[0].id}/thumb`}
+              alt="Your main photo"
+              className="bg-muted size-16 rounded-full object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="bg-brand-subtle text-fg-brand flex size-16 items-center justify-center rounded-full text-lg font-bold"
+            >
+              {profile.firstName.charAt(0).toUpperCase()}
+            </span>
+          )}
           <div className="min-w-0">
             <p className="text-heading-s text-fg font-semibold">
               {profile.firstName}, {ageOn(profile.birthdate)}
@@ -66,9 +82,7 @@ async function Account() {
           ))}
         </ul>
       </div>
-      <p className="text-body-m text-fg-muted">
-        Your profile is set up. Photos and Discover are coming next.
-      </p>
+      <p className="text-body-m text-fg-muted">Your profile is set up. Discover is coming next.</p>
       <nav aria-labelledby="edit-profile" className="flex flex-col gap-2">
         <h2 id="edit-profile" className="text-label-s text-fg-muted font-semibold">
           Edit your profile

@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Photo uploads (ADR 0019). The browser shrinks photos first, the app rejects anything
+    // over 4 MB, and Vercel caps request bodies at 4.5 MB regardless.
+    serverActions: { bodySizeLimit: "5mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {
