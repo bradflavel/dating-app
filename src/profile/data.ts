@@ -1,0 +1,171 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { consents, interests, profileInterests, profiles } from "@/db/schema";
+import { gendersFor } from "./options";
+import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
+
+/**
+ * Profile data access (ADR 0015, ADR 0018). Every function takes the user id from the
+ * server-side session (never from the client), so callers can only touch their own
+ * profile. Validation happens before these are called (src/profile/validation.ts), but
+ * the privacy rules (consent, coarse location) are enforced here regardless.
+ */
+
+/** Version of the consent wording shown to the user; recorded with each consent. */
+export const VALUES_CONSENT_POLICY_VERSION = "2026-11-24";
+
+export const ONBOARDING_STEPS = ["about", "interests", "lifestyle", "location"] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+export class ProfileNotStartedError extends Error {
+  constructor() {
+    super("Profile not started: complete the 'about you' step first");
+  }
+}
+
+export class UnknownInterestError extends Error {
+  constructor() {
+    super("One or more interests don't exist");
+  }
+}
+
+export async function getProfile(userId: string) {
+  const db = getDb();
+  const [profile] = await db.select().from(profiles).where(eq(profiles.userId, userId));
+  if (!profile) return null;
+  const rows = await db
+    .select({ id: profileInterests.interestId })
+    .from(profileInterests)
+    .where(eq(profileInterests.userId, userId));
+  return { ...profile, interestIds: rows.map((r) => r.id) };
+}
+
+export async function listInterests() {
+  return getDb().select().from(interests).orderBy(asc(interests.category), asc(interests.label));
+}
+
+export async function saveAbout(userId: string, input: AboutInput): Promise<void> {
+  const values = {
+    firstName: input.firstName,
+    birthdate: input.birthdate,
+    gender: input.gender,
+    interestedIn: gendersFor(input.showMe),
+  };
+  await getDb()
+    .insert(profiles)
+    .values({ userId, ...values })
+    .onConflictDoUpdate({ target: profiles.userId, set: values });
+}
+
+export async function saveInterests(userId: string, interestIds: number[]): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const [profile] = await tx
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.userId, userId));
+    if (!profile) throw new ProfileNotStartedError();
+
+    const known = await tx
+      .select({ id: interests.id })
+      .from(interests)
+      .where(inArray(interests.id, interestIds));
+    if (known.length !== interestIds.length) throw new UnknownInterestError();
+
+    await tx.delete(profileInterests).where(eq(profileInterests.userId, userId));
+    await tx
+      .insert(profileInterests)
+      .values(interestIds.map((interestId) => ({ userId, interestId })));
+  });
+}
+
+/** The user's current consent to store religion and politics (latest log entry wins). */
+export async function hasValuesConsent(userId: string): Promise<boolean> {
+  const [latest] = await getDb()
+    .select({ granted: consents.granted })
+    .from(consents)
+    .where(and(eq(consents.userId, userId), eq(consents.kind, "sensitive_values")))
+    .orderBy(desc(consents.createdAt), desc(consents.id))
+    .limit(1);
+  return latest?.granted ?? false;
+}
+
+export async function saveLifestyle(userId: string, input: LifestyleInput): Promise<void> {
+  await getDb().transaction(async (tx) => {
+    const [profile] = await tx
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .for("update");
+    if (!profile) throw new ProfileNotStartedError();
+
+    const [latest] = await tx
+      .select({ granted: consents.granted })
+      .from(consents)
+      .where(and(eq(consents.userId, userId), eq(consents.kind, "sensitive_values")))
+      .orderBy(desc(consents.createdAt), desc(consents.id))
+      .limit(1);
+    const hadConsent = latest?.granted ?? false;
+
+    // Record every change of mind, so there's evidence of when consent was given or withdrawn.
+    if (input.valuesConsent !== hadConsent) {
+      await tx.insert(consents).values({
+        userId,
+        kind: "sensitive_values",
+        granted: input.valuesConsent,
+        policyVersion: VALUES_CONSENT_POLICY_VERSION,
+      });
+    }
+
+    // Without consent, special category data is never stored, whatever was submitted.
+    const consented = input.valuesConsent;
+    await tx
+      .update(profiles)
+      .set({
+        personality: input.personality,
+        drinking: input.drinking,
+        smoking: input.smoking,
+        kids: input.kids,
+        bodyType: input.bodyType,
+        heightCm: input.heightCm,
+        religion: consented ? input.religion : null,
+        politics: consented ? input.politics : null,
+        showValuesOnProfile: consented && input.showValuesOnProfile,
+        lifestyleCompletedAt: sql`coalesce(${profiles.lifestyleCompletedAt}, now())`,
+      })
+      .where(eq(profiles.userId, userId));
+  });
+}
+
+/**
+ * Rounds to 2 decimal places (about 1.1 km of latitude), so stored positions can't be
+ * used to pinpoint someone, even by trilateration from several distance readings (ADR 0018).
+ */
+export function coarsen(coordinate: number): number {
+  return Math.round(coordinate * 100) / 100;
+}
+
+export async function saveLocation(userId: string, input: LocationInput): Promise<void> {
+  const lat = coarsen(input.latitude);
+  const lng = coarsen(input.longitude);
+  const updated = await getDb()
+    .update(profiles)
+    .set({
+      location: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`,
+      locationUpdatedAt: sql`now()`,
+      onboardingCompletedAt: sql`coalesce(${profiles.onboardingCompletedAt}, now())`,
+    })
+    .where(eq(profiles.userId, userId))
+    .returning({ userId: profiles.userId });
+  if (updated.length === 0) throw new ProfileNotStartedError();
+}
+
+/** The first onboarding step the user hasn't finished, or null when onboarding is done. */
+export async function nextOnboardingStep(userId: string): Promise<OnboardingStep | null> {
+  const profile = await getProfile(userId);
+  if (!profile) return "about";
+  if (profile.interestIds.length === 0) return "interests";
+  if (!profile.lifestyleCompletedAt) return "lifestyle";
+  if (!profile.location) return "location";
+  return null;
+}

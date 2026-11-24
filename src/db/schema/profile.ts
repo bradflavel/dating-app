@@ -1,0 +1,128 @@
+/**
+ * Profiles and related data (ADR 0012, ADR 0015, ADR 0018).
+ *
+ * - One profile per user, deleted with the user.
+ * - Religion and politics are special category data: the app only stores them while
+ *   the user's latest consent record grants it (enforced in src/profile/data.ts).
+ * - Location is stored coarse (rounded to ~1 km) to resist trilateration (ADR 0018).
+ */
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  geometry,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  smallint,
+  text,
+  timestamp,
+  check,
+} from "drizzle-orm/pg-core";
+import {
+  BODY_TYPE_VALUES,
+  DRINKING_VALUES,
+  GENDER_VALUES,
+  KIDS_VALUES,
+  POLITICS_VALUES,
+  RELIGION_VALUES,
+  SMOKING_VALUES,
+} from "@/profile/options";
+import { users } from "./auth";
+
+export const genderEnum = pgEnum("gender", GENDER_VALUES);
+export const drinkingEnum = pgEnum("drinking", DRINKING_VALUES);
+export const smokingEnum = pgEnum("smoking", SMOKING_VALUES);
+export const kidsEnum = pgEnum("kids", KIDS_VALUES);
+export const bodyTypeEnum = pgEnum("body_type", BODY_TYPE_VALUES);
+export const religionEnum = pgEnum("religion", RELIGION_VALUES);
+export const politicsEnum = pgEnum("politics", POLITICS_VALUES);
+export const consentKindEnum = pgEnum("consent_kind", ["sensitive_values"]);
+
+const timestamps = {
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+export const profiles = pgTable(
+  "profiles",
+  {
+    userId: text()
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Step 1: about you
+    firstName: text().notNull(),
+    birthdate: date({ mode: "string" }).notNull(),
+    gender: genderEnum().notNull(),
+    interestedIn: genderEnum().array().notNull(),
+    // Step 3: lifestyle & values (all optional)
+    personality: smallint(), // 0 = introvert … 100 = extrovert
+    drinking: drinkingEnum(),
+    smoking: smokingEnum(),
+    kids: kidsEnum(),
+    bodyType: bodyTypeEnum(),
+    heightCm: smallint(),
+    religion: religionEnum(),
+    politics: politicsEnum(),
+    showValuesOnProfile: boolean().notNull().default(false),
+    // Step 4: location (coarse, ADR 0018)
+    location: geometry({ type: "point", mode: "xy", srid: 4326 }),
+    locationUpdatedAt: timestamp({ withTimezone: true }),
+    // Progress
+    lifestyleCompletedAt: timestamp({ withTimezone: true }),
+    onboardingCompletedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index().using("gist", t.location),
+    check("profiles_personality_range", sql`${t.personality} between 0 and 100`),
+    check("profiles_height_range", sql`${t.heightCm} between 120 and 230`),
+    check("profiles_interested_in_not_empty", sql`cardinality(${t.interestedIn}) > 0`),
+  ],
+);
+
+/** Fixed catalogue of interests, seeded by migration, so filtering is reliable. */
+export const interests = pgTable("interests", {
+  id: serial().primaryKey(),
+  slug: text().notNull().unique(),
+  label: text().notNull(),
+  category: text().notNull(),
+});
+
+export const profileInterests = pgTable(
+  "profile_interests",
+  {
+    userId: text()
+      .notNull()
+      .references(() => profiles.userId, { onDelete: "cascade" }),
+    interestId: integer()
+      .notNull()
+      .references(() => interests.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.interestId] }), index().on(t.interestId)],
+);
+
+/**
+ * Append-only consent log. The latest row per user and kind is the current state, and
+ * history is kept as evidence of when consent was given or withdrawn.
+ */
+export const consents = pgTable(
+  "consents",
+  {
+    id: serial().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: consentKindEnum().notNull(),
+    granted: boolean().notNull(),
+    policyVersion: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.userId, t.kind, t.createdAt)],
+);
