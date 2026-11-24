@@ -176,6 +176,13 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
   const testerAge = ageOn(tester.birthdate);
 
   const created: string[] = [];
+  // Names aren't repeated within a batch until a gender's list runs out.
+  const unused: Record<Gender, string[]> = {
+    woman: shuffled(NAMES.woman),
+    man: shuffled(NAMES.man),
+    nonbinary: shuffled(NAMES.nonbinary),
+  };
+  const nameFor = (g: Gender) => unused[g].pop() ?? pick(NAMES[g]);
   for (let i = 0; i < count; i++) {
     const misfit = chance(0.2) ? pick(["age", "distance", "gender"] as const) : null;
     const gender = pick(tester.interestedIn);
@@ -202,7 +209,7 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
     const { lat, lng } = nearby(tester.location.y, tester.location.x, km);
 
     const id = `${ID_PREFIX}${randomUUID()}`;
-    const firstName = pick(NAMES[gender]);
+    const firstName = nameFor(gender);
     await db.insert(users).values({ id, name: firstName, email: `${id}@demo.invalid` });
     await db.insert(profiles).values({
       userId: id,

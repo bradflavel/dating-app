@@ -77,6 +77,13 @@ describe.skipIf(!adminUrl)("demo profiles (real Postgres)", () => {
 
     expect((await listDiscover(someoneElse, { sort: "common", pages: 5 })).total).toBe(0);
 
+    // Names don't repeat until the list runs out (18 women's names for 30 women).
+    const names = await getDb()
+      .select({ name: profiles.firstName })
+      .from(profiles)
+      .where(eq(profiles.isDemo, true));
+    expect(new Set(names.map((n) => n.name)).size).toBe(18);
+
     // Some have already liked the tester, so matches can be tried.
     const preLiked = await getDb().select().from(likes).where(eq(likes.likedId, tester.id));
     expect(preLiked.length).toBeGreaterThan(0);
