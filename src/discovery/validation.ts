@@ -13,6 +13,8 @@ export const filtersSchema = z
       DISTANCE_STEPS_KM.map((d) => z.literal(d)),
       "Choose a distance",
     ),
+    hideLiked: z.boolean().default(false),
+    showPassed: z.boolean().default(false),
   })
   .refine((f) => f.ageMin <= f.ageMax, {
     path: ["ageMax"],

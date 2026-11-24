@@ -119,6 +119,10 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
           <p className="bg-brand-subtle text-fg-brand flex items-center gap-2 rounded-full px-5 py-3 font-semibold">
             <HeartIcon size={18} /> You and {person.firstName} matched
           </p>
+        ) : person.passed ? (
+          <p className="text-body-m text-fg-muted text-center">
+            You passed on {person.firstName}. Undoing a pass comes with Premium.
+          </p>
         ) : person.liked ? (
           <p className="text-body-m text-fg-muted text-center">
             You liked {person.firstName}. If they like you back, you&rsquo;ll match.

@@ -22,6 +22,7 @@ import {
   likePerson,
   listMatches,
   NotAvailableError,
+  PassedError,
   passPerson,
 } from "./data";
 
@@ -133,7 +134,7 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     expect(await likeAllowance(alex.id, 3)).toEqual({ limit: 3, used: 3, remaining: 0 });
   });
 
-  it("takes liked, passed and matched people out of Discover", async () => {
+  it("keeps liked and matched people in Discover, marked, and hides passed people", async () => {
     const alex = await person("man");
     const [liked, passed, matched, untouched] = await Promise.all([
       person("woman"),
@@ -145,19 +146,47 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     await passPerson(alex, passed.id);
     await likePerson(matched, alex.id);
     await likePerson(alex, matched.id);
-    expect(await listed(alex)).toEqual([untouched.id]);
+
+    const relations = async () =>
+      Object.fromEntries(
+        (await listDiscover(alex, { sort: "common", pages: 5 })).people.map((p) => [
+          p.userId,
+          p.relation,
+        ]),
+      );
+    expect(await relations()).toEqual({
+      [liked.id]: "liked",
+      [matched.id]: "matched",
+      [untouched.id]: "none",
+    });
+
+    // "Hide people I've liked or matched with".
+    const base = { showMe: "women", ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
+    await saveFilters(alex.id, { ...base, hideLiked: true });
+    expect(await relations()).toEqual({ [untouched.id]: "none" });
+
+    // "Show people I've passed on", marked as passed.
+    await saveFilters(alex.id, { ...base, hideLiked: false, showPassed: true });
+    expect((await relations())[passed.id]).toBe("passed");
+
     // A pass is private: the other person still sees you.
     expect(await listed(passed)).toContain(alex.id);
   });
 
-  it("liking someone you passed on earlier replaces the pass", async () => {
+  it("won't let a pass be liked away, because undoing a pass is a Premium feature", async () => {
     const alex = await person("man");
     const maya = await person("woman");
     await passPerson(alex, maya.id);
-    await likePerson(alex, maya.id);
-    await passPerson(alex, maya.id); // ignored: already liked
+    await expect(likePerson(alex, maya.id)).rejects.toBeInstanceOf(PassedError);
     const profile = await getVisibleProfile(alex, maya.id);
-    expect(profile?.liked).toBe(true);
+    expect(profile?.passed).toBe(true);
+    expect(profile?.liked).toBe(false);
+
+    // And someone you've liked can't be passed.
+    const sam = await person("woman");
+    await likePerson(alex, sam.id);
+    await passPerson(alex, sam.id);
+    expect((await getVisibleProfile(alex, sam.id))?.passed).toBe(false);
   });
 
   it("matches keep seeing each other even after filters change", async () => {

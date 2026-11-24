@@ -70,6 +70,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
       <div className="flex items-center gap-2 overflow-x-auto px-2 pb-1">
         <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
         <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
+        {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
+        {filters?.showPassed && <FilterChip>Showing passed</FilterChip>}
         {moreFilters > 0 && (
           <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
         )}
@@ -175,14 +177,36 @@ function PersonCard({ person: p, likesLeft }: { person: DiscoverPerson; likesLef
         </div>
       </Link>
       <div className="absolute right-3 bottom-3">
-        <LikeButtons
-          userId={p.userId}
-          name={p.firstName}
-          photoId={p.photoId}
-          likesLeft={likesLeft}
-        />
+        {p.relation === "none" ? (
+          <LikeButtons
+            userId={p.userId}
+            name={p.firstName}
+            photoId={p.photoId}
+            likesLeft={likesLeft}
+          />
+        ) : (
+          <RelationBadge relation={p.relation} />
+        )}
       </div>
     </div>
+  );
+}
+
+/** How a card shows someone you've already acted on (ADR 0022). */
+function RelationBadge({ relation }: { relation: "liked" | "matched" | "passed" }) {
+  const styles = {
+    matched: "bg-brand text-on-brand",
+    liked: "bg-brand-subtle text-fg-brand",
+    passed: "bg-subtle text-fg-muted",
+  }[relation];
+  const label = { matched: "Matched", liked: "Liked", passed: "Passed" }[relation];
+  return (
+    <span
+      className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ${styles}`}
+    >
+      {relation !== "passed" && <HeartIcon size={16} />}
+      {label}
+    </span>
   );
 }
 

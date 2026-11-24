@@ -82,6 +82,10 @@ export const profiles = pgTable(
     ageMin: smallint().notNull().default(AGE_FILTER.min),
     ageMax: smallint().notNull().default(AGE_FILTER.max),
     maxDistanceKm: smallint().notNull().default(DEFAULT_DISTANCE_KM),
+    /** Discover: hide people you've already liked or matched with (ADR 0022). */
+    hideLikedInDiscover: boolean().notNull().default(false),
+    /** Discover: also list people you've passed on, read-only (ADR 0022). */
+    showPassedInDiscover: boolean().notNull().default(false),
     /** Updated (at most hourly) when someone uses the app; inactive people are hidden. */
     lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     /** Fake profiles for testing. Only listed testers ever see them (ADR 0020). */

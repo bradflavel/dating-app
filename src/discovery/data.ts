@@ -111,11 +111,25 @@ function canSee(viewer: Viewer): SQL {
   )!;
 }
 
-/** Discover's list leaves out people the viewer has already liked, passed or matched. */
-const notYetActedOn = and(
-  sql`not exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`,
-  sql`not exists (select 1 from ${passes} p where p.passer_id = ${v.userId} and p.passed_id = ${c.userId})`,
-  sql`not ${matchedPair}`,
+const viewerLiked = sql`exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`;
+const viewerPassed = sql`exists (select 1 from ${passes} p where p.passer_id = ${v.userId} and p.passed_id = ${c.userId})`;
+
+/** Where the viewer stands with each person in the list (ADR 0022). */
+export type Relation = "none" | "liked" | "matched" | "passed";
+const relation = sql<Relation>`case
+  when ${matchedPair} then 'matched'
+  when ${viewerLiked} then 'liked'
+  when ${viewerPassed} then 'passed'
+  else 'none' end`;
+
+/**
+ * Discover is a search, so people you've liked or matched stay in it, marked, unless you
+ * choose to hide them. People you've passed on are hidden unless you choose to show them
+ * (read-only: undoing a pass is a Premium feature, ADR 0013).
+ */
+const resultOptions = and(
+  sql`(not ${v.hideLikedInDiscover} or not (${viewerLiked} or ${matchedPair}))`,
+  sql`(${v.showPassedInDiscover} or not ${viewerPassed})`,
 )!;
 
 const orderFor: Record<Sort, SQL[]> = {
@@ -137,6 +151,7 @@ export type DiscoverPerson = {
   photoId: string | null;
   sharedInterests: string[];
   isDemo: boolean;
+  relation: Relation;
 };
 
 export async function listDiscover(
@@ -144,7 +159,7 @@ export async function listDiscover(
   { sort, pages }: { sort: Sort; pages: number },
 ): Promise<{ total: number; people: DiscoverPerson[] }> {
   const db = getDb();
-  const where = and(mutuallyVisible(viewer), notYetActedOn)!;
+  const where = and(mutuallyVisible(viewer), resultOptions)!;
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
@@ -159,6 +174,7 @@ export async function listDiscover(
       meters,
       photoId: mainPhoto,
       isDemo: c.isDemo,
+      relation,
     })
     .from(v)
     .innerJoin(c, sql`true`)
@@ -180,6 +196,7 @@ export async function listDiscover(
       photoId: r.photoId,
       sharedInterests: shared.get(r.userId) ?? [],
       isDemo: r.isDemo,
+      relation: r.relation,
     })),
   };
 }
@@ -235,7 +252,8 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       meters,
       viewerMaxDistanceKm: v.maxDistanceKm,
       matched: sql<boolean>`${matchedPair}`,
-      liked: sql<boolean>`exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`,
+      liked: sql<boolean>`${viewerLiked}`,
+      passed: sql<boolean>`${viewerPassed}`,
       discoverable: sql<boolean>`${mutuallyVisible(viewer)}`,
     })
     .from(v)
@@ -293,6 +311,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     matchesYourFilters,
     matched: row.matched,
     liked: row.liked,
+    passed: row.passed,
     /** Still shown in Discover (a match whose filters changed may not be). */
     discoverable: row.discoverable,
     lifestyle: {
@@ -317,6 +336,8 @@ export async function getFilters(userId: string) {
       ageMin: profiles.ageMin,
       ageMax: profiles.ageMax,
       maxDistanceKm: profiles.maxDistanceKm,
+      hideLiked: profiles.hideLikedInDiscover,
+      showPassed: profiles.showPassedInDiscover,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));
@@ -330,6 +351,8 @@ export async function saveFilters(
     ageMin: number;
     ageMax: number;
     maxDistanceKm: DistanceKm;
+    hideLiked?: boolean;
+    showPassed?: boolean;
   },
 ): Promise<void> {
   await getDb()
@@ -339,6 +362,8 @@ export async function saveFilters(
       ageMin: input.ageMin,
       ageMax: input.ageMax,
       maxDistanceKm: input.maxDistanceKm,
+      ...(input.hideLiked === undefined ? {} : { hideLikedInDiscover: input.hideLiked }),
+      ...(input.showPassed === undefined ? {} : { showPassedInDiscover: input.showPassed }),
       updatedAt: sql`now()`,
     })
     .where(eq(profiles.userId, userId));

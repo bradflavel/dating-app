@@ -3,7 +3,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
-import { LikeLimitError, likePerson, NotAvailableError, passPerson } from "./data";
+import { LikeLimitError, likePerson, NotAvailableError, PassedError, passPerson } from "./data";
 import { ACTIONS_PER_MINUTE } from "./options";
 
 /**
@@ -33,7 +33,11 @@ export async function like(targetId: string): Promise<LikeResult> {
     if (!matched) refresh();
     return { matched };
   } catch (error) {
-    if (error instanceof LikeLimitError || error instanceof NotAvailableError) {
+    if (
+      error instanceof LikeLimitError ||
+      error instanceof NotAvailableError ||
+      error instanceof PassedError
+    ) {
       return { error: error.message };
     }
     throw error;

@@ -21,6 +21,12 @@ export class NotAvailableError extends Error {
   }
 }
 
+export class PassedError extends Error {
+  constructor() {
+    super("You passed on this person. Undoing a pass is a Premium feature.");
+  }
+}
+
 export class LikeLimitError extends Error {
   constructor() {
     super("You've used your likes for now. Each one comes back 24 hours after you used it.");
@@ -64,16 +70,18 @@ export async function likePerson(
       .from(likes)
       .where(and(eq(likes.likerId, viewer.id), eq(likes.likedId, targetId)));
     if (!existing) {
+      const [passed] = await tx
+        .select({ passerId: passes.passerId })
+        .from(passes)
+        .where(and(eq(passes.passerId, viewer.id), eq(passes.passedId, targetId)));
+      // Undoing a pass is a Premium feature (ADR 0013), so a pass can't be liked away.
+      if (passed) throw new PassedError();
       const [{ used }] = await tx
         .select({ used: sql<number>`count(*)::int` })
         .from(likes)
         .where(and(eq(likes.likerId, viewer.id), sql`${likes.createdAt} > ${window}`));
       if (used >= limit) throw new LikeLimitError();
       await tx.insert(likes).values({ likerId: viewer.id, likedId: targetId });
-      // Liking someone you passed on earlier changes your mind about them.
-      await tx
-        .delete(passes)
-        .where(and(eq(passes.passerId, viewer.id), eq(passes.passedId, targetId)));
     }
 
     const [likedBack] = await tx
@@ -86,7 +94,10 @@ export async function likePerson(
   });
 }
 
-/** Hides someone from your Discover list. They aren't told. Liked people stay liked. */
+/**
+ * Passes on someone: they leave your Discover list (unless you choose to show passed
+ * people), and they aren't told. Someone you've liked can't be passed.
+ */
 export async function passPerson(viewer: Viewer, targetId: string): Promise<void> {
   if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
   const [liked] = await getDb()

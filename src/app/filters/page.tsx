@@ -53,6 +53,8 @@ async function Filters() {
     ageMin: filters.ageMin,
     ageMax: filters.ageMax,
     maxDistanceKm: filters.maxDistanceKm,
+    hideLiked: filters.hideLiked,
+    showPassed: filters.showPassed,
   };
   return (
     // Keyed by the saved values. Next keeps this page alive between visits, and the form

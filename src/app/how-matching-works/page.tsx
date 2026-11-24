@@ -37,10 +37,11 @@ export default function HowMatchingWorks() {
       </Section>
 
       <Section title="Likes and matches">
-        Like someone and, if they like you back, you match. Passing just takes someone out of your
-        list, and they&rsquo;re never told. You get {DAILY_LIKES} likes, and each one comes back{" "}
-        {LIKE_WINDOW_HOURS} hours after you use it, so there&rsquo;s no midnight reset to wait for.
-        People you&rsquo;ve matched with can always see each other&rsquo;s profile.
+        Like someone and, if they like you back, you match. People you&rsquo;ve liked or matched
+        stay in your results, marked, unless you choose to hide them. Passing takes someone out of
+        your results, and they&rsquo;re never told. You get {DAILY_LIKES} likes, and each one comes
+        back {LIKE_WINDOW_HOURS} hours after you use it, so there&rsquo;s no midnight reset to wait
+        for. People you&rsquo;ve matched with can always see each other&rsquo;s profile.
       </Section>
 
       <Section title="Why you're seeing someone">
