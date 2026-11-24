@@ -4,7 +4,7 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { submitLocation, type FormState } from "@/profile/actions";
 
 const GEO_ERRORS: Record<number, string> = {
-  1: "Location access was blocked. Allow location for this site in your browser settings, then try again.",
+  1: "Location access is blocked for this site.",
   2: "Your device couldn't find your location. Check location services are on, then try again.",
   3: "Finding your location took too long. Please try again.",
 };
@@ -15,6 +15,7 @@ export function LocationForm() {
   const [coords, setCoords] = useState<{ lat: string; lng: string }>({ lat: "", lng: "" });
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
 
   function locate() {
     if (!("geolocation" in navigator)) {
@@ -23,6 +24,7 @@ export function LocationForm() {
     }
     setLocating(true);
     setGeoError(null);
+    setBlocked(false);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({ lat: String(pos.coords.latitude), lng: String(pos.coords.longitude) });
@@ -32,6 +34,7 @@ export function LocationForm() {
       },
       (err) => {
         setGeoError(GEO_ERRORS[err.code] ?? "Something went wrong. Please try again.");
+        setBlocked(err.code === err.PERMISSION_DENIED);
         setLocating(false);
       },
       // Coarse accuracy is all that's needed (and all that's stored, ADR 0018).
@@ -58,6 +61,35 @@ export function LocationForm() {
         <p role="alert" className="text-fg-danger text-body-s">
           {error}
         </p>
+      )}
+
+      {/* Browsers won't show the permission prompt again once it's been refused, and iPhones
+          can block it system-wide, so say exactly where to turn it back on. */}
+      {blocked && (
+        <div className="text-body-s text-fg-muted flex flex-col gap-3">
+          <div>
+            <p className="text-fg font-semibold">On iPhone</p>
+            <ol className="list-decimal pl-5">
+              <li>
+                Settings → Privacy &amp; Security → Location Services: make sure it&rsquo;s on, then
+                set <strong>Safari Websites</strong> to &ldquo;While Using the App&rdquo;.
+              </li>
+              <li>
+                In Safari, tap the page menu next to the address bar → Website Settings → Location →
+                Allow.
+              </li>
+            </ol>
+          </div>
+          <div>
+            <p className="text-fg font-semibold">On Android</p>
+            <ol className="list-decimal pl-5">
+              <li>
+                In Chrome, tap the icon to the left of the address → Permissions → Location → Allow.
+              </li>
+            </ol>
+          </div>
+          <p>Then tap &ldquo;Use my location&rdquo; again.</p>
+        </div>
       )}
 
       <div className="mt-auto pt-4">

@@ -58,7 +58,7 @@ export function InterestsForm({ groups, selected }: { groups: Group[]; selected:
           />
         </div>
       ))}
-      <div className="bg-canvas sticky bottom-0 mt-auto flex flex-col gap-2 pt-4 pb-2">
+      <div className="bg-canvas sticky bottom-0 mt-auto flex flex-col gap-2 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <p className="text-body-s text-fg-muted text-center" aria-live="polite">
           {chosen.length} of {MAX_INTERESTS} selected
           {tooFew ? ` · pick at least ${MIN_INTERESTS}` : ""}
