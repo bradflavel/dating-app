@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeftIcon } from "@/components/icons";
 import { DISTANCE_STEPS_KM, INACTIVE_AFTER_DAYS } from "@/discovery/options";
+import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "@/likes/options";
 
 export const metadata: Metadata = { title: "How matching works" };
 
@@ -33,6 +34,14 @@ export default function HowMatchingWorks() {
         politics. A filter on its own just puts people who match first. Switch on
         &ldquo;Dealbreaker&rdquo; and only people who match are shown, and that works both ways too.
         You can only filter on things you&rsquo;ve answered about yourself.
+      </Section>
+
+      <Section title="Likes and matches">
+        Like someone and, if they like you back, you match. People you&rsquo;ve liked or matched
+        stay in your results, marked, unless you choose to hide them. Passing takes someone out of
+        your results, and they&rsquo;re never told. You get {DAILY_LIKES} likes, and each one comes
+        back {LIKE_WINDOW_HOURS} hours after you use it, so there&rsquo;s no midnight reset to wait
+        for. People you&rsquo;ve matched with can always see each other&rsquo;s profile.
       </Section>
 
       <Section title="Why you're seeing someone">

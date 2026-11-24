@@ -235,7 +235,16 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
     const [p] = result.people;
     expect(p.distance).toBe("About 15 km");
     expect(Object.keys(p).sort()).toEqual(
-      ["age", "distance", "firstName", "isDemo", "photoId", "sharedInterests", "userId"].sort(),
+      [
+        "age",
+        "distance",
+        "firstName",
+        "isDemo",
+        "photoId",
+        "relation",
+        "sharedInterests",
+        "userId",
+      ].sort(),
     );
   });
 

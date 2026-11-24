@@ -10,7 +10,14 @@ import type { FormState } from "@/profile/actions";
 import { SHOW_ME } from "@/profile/options";
 import { MoreFilters, type FilterState } from "./more-filters";
 
-type Defaults = { showMe: string; ageMin: number; ageMax: number; maxDistanceKm: number };
+type Defaults = {
+  showMe: string;
+  ageMin: number;
+  ageMax: number;
+  maxDistanceKm: number;
+  hideLiked: boolean;
+  showPassed: boolean;
+};
 
 const AGES = Array.from(
   { length: AGE_FILTER.max - AGE_FILTER.min + 1 },
@@ -73,6 +80,33 @@ export function FiltersForm({
         onChange={setDistance}
         error={e.maxDistanceKm}
       />
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-label-s text-fg-muted mb-2 font-semibold">In your results</legend>
+        <label className="text-body-m text-fg flex items-start gap-3">
+          <input
+            type="checkbox"
+            name="hideLiked"
+            defaultChecked={defaults.hideLiked}
+            className="accent-brand mt-0.5 size-5 shrink-0"
+          />
+          Hide people I&rsquo;ve liked or matched with
+        </label>
+        <label className="text-body-m text-fg flex items-start gap-3">
+          <input
+            type="checkbox"
+            name="showPassed"
+            defaultChecked={defaults.showPassed}
+            className="accent-brand mt-0.5 size-5 shrink-0"
+          />
+          <span>
+            Show people I&rsquo;ve passed on
+            <span className="text-body-s text-fg-muted block">
+              They&rsquo;re marked &ldquo;Passed&rdquo;. Undoing a pass comes with Premium.
+            </span>
+          </span>
+        </label>
+      </fieldset>
 
       <MoreFilters
         state={filters}

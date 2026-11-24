@@ -25,3 +25,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0019](0019-private-photos-processed-on-the-server.md)       | Private photos, processed on the server before they're stored                        | Accepted           |
 | [0020](0020-discover-mutual-visibility-and-demo-profiles.md) | Discover: one mutual visibility rule, coarse distance, rate limits and demo profiles | Accepted           |
 | [0021](0021-deeper-filters-and-dealbreakers.md)              | Deeper filters: preferences, mutual dealbreakers and "filter only what you share"    | Accepted           |
+| [0022](0022-likes-passes-and-matches.md)                     | Likes, passes and matches                                                            | Accepted           |

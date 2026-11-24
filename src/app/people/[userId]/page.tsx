@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { CheckIcon, ChevronLeftIcon, SparklesIcon } from "@/components/icons";
+import { CheckIcon, ChevronLeftIcon, HeartIcon, SparklesIcon } from "@/components/icons";
+import { LikeButtons } from "@/components/likes/like-buttons";
 import { getVisibleProfile } from "@/discovery/data";
 import { lifestyleChips } from "@/discovery/describe";
+import { likeAllowance } from "@/likes/data";
 import { consumeRateLimit } from "@/rate-limit";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -110,6 +112,31 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
 
         {chips.length > 0 && <ChipSection title="Lifestyle & values" items={chips} />}
         <ChipSection title="Interests" items={person.interests} highlight={shared} />
+      </div>
+
+      <div className="bg-canvas/90 sticky bottom-0 mt-8 flex justify-center px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+        {person.matched ? (
+          <p className="bg-brand-subtle text-fg-brand flex items-center gap-2 rounded-full px-5 py-3 font-semibold">
+            <HeartIcon size={18} /> You and {person.firstName} matched
+          </p>
+        ) : person.passed ? (
+          <p className="text-body-m text-fg-muted text-center">
+            You passed on {person.firstName}. Undoing a pass comes with Premium.
+          </p>
+        ) : person.liked ? (
+          <p className="text-body-m text-fg-muted text-center">
+            You liked {person.firstName}. If they like you back, you&rsquo;ll match.
+          </p>
+        ) : (
+          <LikeButtons
+            userId={person.userId}
+            name={person.firstName}
+            photoId={person.photoIds[0] ?? null}
+            size="large"
+            likesLeft={(await likeAllowance(user.id)).remaining}
+            afterPass="/discover"
+          />
+        )}
       </div>
     </>
   );

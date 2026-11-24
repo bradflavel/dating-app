@@ -5,6 +5,7 @@
  * - photo.ts: profile photos (files live in Vercel Blob)
  * - rate-limit.ts: rate limit counters for app features
  * - discovery.ts: deeper Discover filters
+ * - likes.ts: likes, passes and matches
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
@@ -13,3 +14,4 @@ export * from "./profile";
 export * from "./photo";
 export * from "./rate-limit";
 export * from "./discovery";
+export * from "./likes";

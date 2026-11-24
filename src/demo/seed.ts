@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
-import { interests, photos, profileInterests, profiles, users } from "@/db/schema";
+import { interests, likes, photos, profileInterests, profiles, users } from "@/db/schema";
 import { DISTANCE_STEPS_KM, type DistanceKm } from "@/discovery/options";
 import { addPhoto, photoPath } from "@/photos/data";
 import { PHOTO_VARIANTS } from "@/photos/limits";
@@ -27,6 +27,8 @@ import { ageOn } from "@/profile/validation";
  */
 
 export const DEMO_BATCH = 30;
+/** Share of demo people who have already liked the tester (so matches can be tried). */
+export const DEMO_LIKES_TESTER = 0.35;
 export const MAX_DEMO_PROFILES = 90;
 const ID_PREFIX = "demo_";
 
@@ -174,6 +176,13 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
   const testerAge = ageOn(tester.birthdate);
 
   const created: string[] = [];
+  // Names aren't repeated within a batch until a gender's list runs out.
+  const unused: Record<Gender, string[]> = {
+    woman: shuffled(NAMES.woman),
+    man: shuffled(NAMES.man),
+    nonbinary: shuffled(NAMES.nonbinary),
+  };
+  const nameFor = (g: Gender) => unused[g].pop() ?? pick(NAMES[g]);
   for (let i = 0; i < count; i++) {
     const misfit = chance(0.2) ? pick(["age", "distance", "gender"] as const) : null;
     const gender = pick(tester.interestedIn);
@@ -200,7 +209,7 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
     const { lat, lng } = nearby(tester.location.y, tester.location.x, km);
 
     const id = `${ID_PREFIX}${randomUUID()}`;
-    const firstName = pick(NAMES[gender]);
+    const firstName = nameFor(gender);
     await db.insert(users).values({ id, name: firstName, email: `${id}@demo.invalid` });
     await db.insert(profiles).values({
       userId: id,
@@ -237,6 +246,9 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
       .insert(profileInterests)
       .values(chosen.map((interestId) => ({ userId: id, interestId })));
     await addPhoto(id, await gradientPhoto());
+    // About a third have already liked the tester, so liking them back makes a match.
+    if (chance(DEMO_LIKES_TESTER))
+      await db.insert(likes).values({ likerId: id, likedId: testerId });
     created.push(id);
   }
   return created.length;

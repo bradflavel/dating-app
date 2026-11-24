@@ -1,0 +1,2 @@
+ALTER TABLE "profiles" ADD COLUMN "hide_liked_in_discover" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "profiles" ADD COLUMN "show_passed_in_discover" boolean DEFAULT false NOT NULL;

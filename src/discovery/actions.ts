@@ -19,6 +19,8 @@ export async function submitFilters(_: FormState, fd: FormData): Promise<FormSta
     ageMin: Number(fd.get("ageMin")),
     ageMax: Number(fd.get("ageMax")),
     maxDistanceKm: Number(fd.get("maxDistanceKm")),
+    hideLiked: fd.get("hideLiked") === "on",
+    showPassed: fd.get("showPassed") === "on",
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const settings = filterSettingsSchema.safeParse(
