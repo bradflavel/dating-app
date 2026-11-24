@@ -1,19 +1,41 @@
-import { APP_NAME } from "@/config/app";
+import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
+import { getCurrentUser } from "@/auth/session";
+import { SignInButton } from "./sign-in-button";
+import { WelcomeHero } from "./welcome-hero";
 
-// Placeholder landing page, styled with the design tokens. Replaced by the welcome screen in Phase 3.
-export default function Home() {
+export default function Welcome() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16 text-center">
-      <span aria-hidden className="text-fg-brand text-5xl">
-        ♥
-      </span>
-      <h1 className="font-display text-display-l font-semibold">{APP_NAME}</h1>
-      <p className="text-body-l text-fg-muted max-w-sm">
-        Coming soon. A dating app designed around respect, safety and fair monetisation.
-      </p>
-      <p className="bg-brand-subtle text-fg-brand text-caption rounded-full px-4 py-1.5 font-semibold">
-        Phase 2 · Design
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end gap-8 px-6 pt-16 pb-10">
+      <WelcomeHero />
+      {/* Reading the session is request-time, so it streams in behind this boundary. */}
+      <Suspense fallback={<SignInButton />}>
+        <WelcomeActions />
+      </Suspense>
+      <p className="text-caption text-fg-subtle text-center">
+        By continuing you agree to the Terms and Privacy Policy. You must be 18 or older.
       </p>
     </main>
+  );
+}
+
+async function WelcomeActions() {
+  const user = await getCurrentUser().catch((error: unknown) => {
+    // Let Next's own control-flow signals through (e.g. "render this at request time"),
+    // otherwise the signed-out view would be baked into the static page at build time.
+    unstable_rethrow(error);
+    // A misconfigured or unreachable auth backend shouldn't take down the landing page.
+    console.error("Welcome: session check failed:", error instanceof Error ? error.name : error);
+    return null;
+  });
+  if (!user) return <SignInButton />;
+  return (
+    <Link
+      href="/home"
+      className="bg-brand text-on-brand rounded-full px-6 py-3.5 text-center text-base font-semibold"
+    >
+      Continue as {user.name.split(" ")[0]}
+    </Link>
   );
 }
