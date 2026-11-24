@@ -48,14 +48,19 @@ async function Filters() {
       },
     ]),
   ) as Parameters<typeof FiltersForm>[0]["more"]["initial"];
+  const defaults = {
+    showMe: showMeFor(filters.interestedIn) ?? "everyone",
+    ageMin: filters.ageMin,
+    ageMax: filters.ageMax,
+    maxDistanceKm: filters.maxDistanceKm,
+  };
   return (
+    // Keyed by the saved values. Next keeps this page alive between visits, and the form
+    // copies its defaults into state once, so fresh values must rebuild it. Without the
+    // key, reopening Filters showed the values from the previous visit.
     <FiltersForm
-      defaults={{
-        showMe: showMeFor(filters.interestedIn) ?? "everyone",
-        ageMin: filters.ageMin,
-        ageMax: filters.ageMax,
-        maxDistanceKm: filters.maxDistanceKm,
-      }}
+      key={JSON.stringify({ defaults, initial })}
+      defaults={defaults}
       more={{ initial, canFilter: more.canFilter, myInterests: more.myInterests }}
     />
   );
