@@ -52,6 +52,10 @@ async function Safety({ searchParams }: { searchParams: PageProps<"/safety">["se
         <h2 id="blocked-heading" className="text-heading-s text-fg font-semibold">
           Blocked
         </h2>
+        <p className="text-body-s text-fg-muted">
+          Unblocking lets you find each other in Discover again. Your old match and chat don&rsquo;t
+          come back.
+        </p>
         {blocked.length === 0 ? (
           <p className="text-body-s text-fg-muted">You haven&rsquo;t blocked anyone.</p>
         ) : (
