@@ -10,6 +10,7 @@ import { CHAT_REFRESH_SECONDS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
 import { DismissNotice } from "@/components/chat/dismiss-notice";
 import { LiveRefresh } from "@/components/chat/live-refresh";
+import { liveChannel } from "@/realtime/server";
 import { onboardingStatus } from "@/profile/guard";
 
 export const metadata: Metadata = { title: "Chats" };
@@ -71,7 +72,7 @@ async function Chats() {
 
   return (
     <>
-      <LiveRefresh seconds={CHAT_REFRESH_SECONDS * 2} />
+      <LiveRefresh seconds={CHAT_REFRESH_SECONDS * 2} channel={liveChannel(user.id)} />
       <Notices notices={notices} />
       {fresh.length > 0 && (
         <section className="flex flex-col gap-2">

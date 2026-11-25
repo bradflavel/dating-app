@@ -20,6 +20,9 @@ export default function ModerationPage() {
         <ChevronLeftIcon size={24} />
       </Link>
       <h1 className="font-display text-display-l text-fg font-semibold">Moderation</h1>
+      <Link href="/moderation/push-keys" className="text-fg-brand text-body-s w-fit font-semibold">
+        Set up push notification keys
+      </Link>
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <Queue />
       </Suspense>
