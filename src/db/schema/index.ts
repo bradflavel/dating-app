@@ -6,7 +6,7 @@
  * - rate-limit.ts: rate limit counters for app features
  * - discovery.ts: deeper Discover filters
  * - likes.ts: likes, passes and matches
- * - chat.ts: messages between matches
+ * - chat.ts: messages, closures and busy extensions
  * - safety.ts: blocks, reports and suspended accounts
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
