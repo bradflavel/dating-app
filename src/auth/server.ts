@@ -1,12 +1,14 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { APP_NAME } from "@/config/app";
 import { getDb } from "@/db/client";
 import * as schema from "@/db/schema";
 import { authEnv } from "@/env";
+import { isSuspended } from "@/moderation/data";
 import { resolveAuthUrls } from "./urls";
 
 /**
@@ -31,6 +33,24 @@ function createAuth() {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         // Always show Google's account chooser, so shared devices don't sign in silently.
         prompt: "select_account",
+      },
+    },
+
+    // Suspended accounts can't start a session (ADR 0024). Suspending also deletes their
+    // existing sessions, so this is the only check needed. Google sign-in sends them back
+    // to the welcome page with ?error=ACCOUNT_SUSPENDED.
+    databaseHooks: {
+      session: {
+        create: {
+          async before(session) {
+            if (await isSuspended(session.userId)) {
+              throw new APIError("FORBIDDEN", {
+                code: "ACCOUNT_SUSPENDED",
+                message: "This account has been suspended.",
+              });
+            }
+          },
+        },
       },
     },
 

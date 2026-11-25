@@ -29,6 +29,7 @@ import { distanceLabel } from "./distance";
 import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
 import { matchesFilter, meetsDealbreakers, preferencesMatched } from "./filter-sql";
 import { INACTIVE_AFTER_DAYS, PAGE_SIZE, type DistanceKm, type Sort } from "./options";
+import { blockedBetween, suspended } from "@/safety/sql";
 import { isDemoTester } from "./testers";
 
 /**
@@ -69,12 +70,21 @@ const sharedInterests = sql<number>`(
   join profile_interests b on a.interest_id = b.interest_id
   where a.user_id = ${v.userId} and b.user_id = ${c.userId})`;
 
+/**
+ * Blocked (either way) or suspended people are hidden from each other everywhere: in
+ * Discover, on profile pages, in photos and in chat, matched or not (ADR 0024).
+ */
+function neverHidden(): SQL {
+  return sql`not ${blockedBetween(v.userId, c.userId)} and not ${suspended(c.userId)}`;
+}
+
 /** The visibility rule. `v` is the viewer's profile, `c` the candidate's. */
 function mutuallyVisible(viewer: Viewer): SQL {
   return and(
     eq(v.userId, viewer.id),
     isNotNull(v.onboardingCompletedAt),
     ne(c.userId, v.userId),
+    neverHidden(),
     isNotNull(c.onboardingCompletedAt),
     sql`${c.lastActiveAt} > now() - make_interval(days => ${INACTIVE_AFTER_DAYS})`,
     sql`exists (select 1 from ${photos} where ${photos.userId} = ${c.userId})`,
@@ -100,14 +110,14 @@ const matchedPair = sql`exists (
      or (m.user_a = ${c.userId} and m.user_b = ${v.userId}))`;
 
 /**
- * Who a viewer can look at (profile pages, photos): anyone they can see in Discover, plus
- * their matches. A match outlives later filter changes, so people never lose sight of
- * someone they've matched with. Unmatching and blocking come in Phase 5.
+ * Who a viewer can look at (profile pages, photos, chat): anyone they can see in Discover,
+ * plus their matches. A match outlives later filter changes, so people never lose sight
+ * of someone they've matched with, but not a block or suspension (ADR 0024).
  */
 function canSee(viewer: Viewer): SQL {
   return or(
     mutuallyVisible(viewer),
-    and(eq(v.userId, viewer.id), ne(c.userId, v.userId), matchedPair),
+    and(eq(v.userId, viewer.id), ne(c.userId, v.userId), neverHidden(), matchedPair),
   )!;
 }
 

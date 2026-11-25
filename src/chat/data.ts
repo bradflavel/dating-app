@@ -3,7 +3,8 @@ import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { matches, messages, photos, profiles } from "@/db/schema";
-import { getVisibleProfile, type Viewer } from "@/discovery/data";
+import { canSeeProfile, getVisibleProfile, type Viewer } from "@/discovery/data";
+import { blockedBetween, suspended } from "@/safety/sql";
 import {
   MAX_MESSAGE_LENGTH,
   MIN_OPENER_LENGTH,
@@ -14,7 +15,8 @@ import {
 /**
  * Messaging between matches (ADR 0014, ADR 0023). The rules, all enforced here:
  *
- * - Only matched people can message or read a conversation.
+ * - Only matched people can message or read a conversation, and only while they can
+ *   see each other: a block or suspension ends it (ADR 0024).
  * - The first message of a conversation is an "opener": at least 20 characters, and not
  *   a near-copy of the sender's own recent openers (pg_trgm similarity).
  * - Messages are stored per pair and kept, so later safety features (reports) can see
@@ -66,6 +68,8 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
     throw new InvalidMessageError(`Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
   }
   const p = pair(viewer.id, otherId);
+  // Blocking deletes the match too, but a suspension leaves it, so check both here.
+  if (!(await canSeeProfile(viewer, otherId))) throw new NotMatchedError();
 
   return getDb().transaction(async (tx) => {
     // Lock both people (in a fixed order), so "is this the first message?" can't race.
@@ -198,7 +202,7 @@ export type ConversationSummary = {
   unread: number;
 };
 
-/** Every match, with its latest message, newest activity first. */
+/** Every match, with its latest message, newest activity first. Hidden people are left out. */
 export async function listConversations(userId: string): Promise<ConversationSummary[]> {
   const other = sql`case when ${matches.userA} = ${userId} then ${matches.userB} else ${matches.userA} end`;
   const pairOf = sql`m2.user_a = ${matches.userA} and m2.user_b = ${matches.userB}`;
@@ -222,7 +226,13 @@ export async function listConversations(userId: string): Promise<ConversationSum
     })
     .from(matches)
     .innerJoin(profiles, eq(profiles.userId, other))
-    .where(or(eq(matches.userA, userId), eq(matches.userB, userId)))
+    .where(
+      and(
+        or(eq(matches.userA, userId), eq(matches.userB, userId)),
+        sql`not ${blockedBetween(sql`${userId}`, profiles.userId)}`,
+        sql`not ${suspended(profiles.userId)}`,
+      ),
+    )
     .orderBy(
       desc(
         sql`coalesce((select max(m2.created_at) from messages m2 where ${pairOf}), ${matches.createdAt})`,
