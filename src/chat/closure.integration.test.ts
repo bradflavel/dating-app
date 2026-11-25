@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { GET as cron } from "@/app/api/cron/close-chats/route";
+import { GET as cron } from "@/app/api/cron/daily/route";
 import { getDb, resetDbForTests } from "@/db/client";
 import { busyExtensions, messages, passes, photos, profiles, users } from "@/db/schema";
 import type { Viewer } from "@/discovery/data";
@@ -214,7 +214,7 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
     delete process.env.CRON_SECRET;
     const call = (auth?: string) =>
       cron(
-        new Request("http://localhost/api/cron/close-chats", {
+        new Request("http://localhost/api/cron/daily", {
           headers: auth ? { authorization: auth } : {},
         }),
       );
@@ -223,8 +223,11 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
     expect((await call()).status).toBe(401);
     expect((await call("Bearer wrong-secret-of-other-len")).status).toBe(401);
     const ok = await call("Bearer a-long-random-test-secret");
-    expect(await ok.json()).toEqual({ closed: 1 });
+    expect(await ok.json()).toEqual({ closed: 1, reminded: 0 });
     expect(await isMatched(alex.id, maya.id)).toBe(false);
-    expect(await (await call("Bearer a-long-random-test-secret")).json()).toEqual({ closed: 0 });
+    expect(await (await call("Bearer a-long-random-test-secret")).json()).toEqual({
+      closed: 0,
+      reminded: 0,
+    });
   });
 });

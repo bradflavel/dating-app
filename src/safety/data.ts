@@ -17,6 +17,7 @@ import {
   type ReportedProfile,
 } from "@/db/schema";
 import { canSeeProfile, type Viewer } from "@/discovery/data";
+import { notifyQuietly } from "@/notify/events";
 import {
   MAX_REPORT_DETAILS,
   MIN_OTHER_DETAILS,
@@ -119,6 +120,8 @@ export async function blockPerson(viewer: Viewer, otherId: string): Promise<void
     if (people.length !== 2) throw unavailable();
     await blockIn(tx, viewer.id, otherId);
   });
+  // Their open chat or profile refreshes to "ended". Blocks are never announced.
+  await notifyQuietly([viewer.id, otherId]);
 }
 
 /** Unblocking makes someone visible again if they fit your filters. A match doesn't return. */
@@ -144,6 +147,7 @@ export async function unmatchPerson(viewer: Viewer, otherId: string): Promise<vo
       .values({ passerId: viewer.id, passedId: otherId })
       .onConflictDoNothing();
   });
+  await notifyQuietly([viewer.id, otherId]);
 }
 
 export type ReportInput = { reason: ReportReason; details: string };
@@ -249,6 +253,7 @@ export async function reportPerson(
     }
     await blockIn(tx, viewer.id, otherId);
   });
+  await notifyQuietly([viewer.id, otherId]);
 }
 
 /** The first name of someone the viewer may act on, for the report form. */

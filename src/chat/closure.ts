@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { busyExtensions, closures, likes, matches, messages, passes, profiles } from "@/db/schema";
+import { notifyClosure, notifyQuietly } from "@/notify/events";
 import { blockedBetween } from "@/safety/sql";
 import {
   BUSY_EXTENSION_DAYS,
@@ -117,6 +118,12 @@ export async function closePolitely(
       .values({ ...pair(viewerId, otherId), senderId: viewerId, body: message });
     await closeIn(tx, viewerId, otherId, { closedBy: viewerId, reason: "polite", message });
   });
+  await notifyClosure({
+    ...pair(viewerId, otherId),
+    closedBy: viewerId,
+    reason: "polite",
+    message,
+  });
 }
 
 /** "I'm busy this week": only on your turn, once per chat. */
@@ -137,6 +144,7 @@ export async function markBusy(viewerId: string, otherId: string): Promise<void>
       .returning({ userId: busyExtensions.userId });
     if (!used) throw new ClosureError("You've already said you're busy in this chat.");
   });
+  await notifyQuietly([viewerId, otherId]);
 }
 
 /**
@@ -179,7 +187,16 @@ export async function closeOverdue(userId?: string): Promise<number> {
         message: null,
       });
     });
-    if (done) closed += 1;
+    if (done) {
+      closed += 1;
+      await notifyClosure({
+        userA: chat.user_a,
+        userB: chat.user_b,
+        closedBy: lapsed,
+        reason: "timeout",
+        message: null,
+      });
+    }
   }
   return closed;
 }
