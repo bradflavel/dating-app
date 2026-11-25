@@ -140,13 +140,32 @@ describe.skipIf(!adminUrl)("chat (real Postgres)", () => {
     await sendMessage(alex, maya.id, "Hey there, how is your week going so far?");
     await expect(
       sendMessage(alex, ruby.id, "Hey there! How is your week going so far?"),
-    ).rejects.toThrow(/very like a first message/);
+    ).rejects.toThrow(/very like this to someone else/);
     // A genuinely different opener is fine.
     await sendMessage(alex, zara.id, opener);
     // Someone else's opener doesn't count against you.
     const sam = await person("man");
     await matched(sam, ruby);
     await sendMessage(sam, ruby.id, "Hey there, how is your week going so far?");
+  });
+
+  it("never suggests an opener it would then refuse", async () => {
+    const alex = await person("man");
+    const [maya, ruby] = await Promise.all([person("woman"), person("woman")]);
+    await matched(alex, maya);
+    await matched(alex, ruby);
+
+    const first = await openConversation(alex, maya.id);
+    expect(first?.suggestions.length).toBeGreaterThan(1);
+    await sendMessage(alex, maya.id, first!.suggestions[0]);
+
+    // The idea Alex just used is no longer offered, and every one that is can be sent.
+    const next = await openConversation(alex, ruby.id);
+    expect(next?.suggestions).not.toContain(first!.suggestions[0]);
+    expect(next?.suggestions.length).toBeGreaterThan(0);
+    await sendMessage(alex, ruby.id, next!.suggestions[0]);
+    // Ideas are only for a first message.
+    expect((await openConversation(alex, maya.id))?.suggestions).toEqual([]);
   });
 
   it("rejects empty and overlong messages", async () => {
