@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Filters" };
 
 export default function FiltersPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pt-6 pb-10">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pt-6">
       <header className="flex items-center gap-3">
         <Link href="/discover" aria-label="Back to Discover" className="text-fg -m-2 p-2">
           <ChevronLeftIcon size={24} />
