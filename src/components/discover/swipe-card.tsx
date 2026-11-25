@@ -80,7 +80,9 @@ export function SwipeCard({
   const hint = offset > 40 ? "like" : offset < -40 ? "pass" : null;
 
   return (
-    <div className="flex flex-col items-center gap-5">
+    // Clipped at the screen edges, so a card flying away never widens the page (which
+    // would push the match pop-up off screen).
+    <div className="-mx-4 flex flex-col items-center gap-3 overflow-x-clip px-4 py-1">
       <div
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -93,34 +95,34 @@ export function SwipeCard({
         style={{ transform: `translateX(${offset}px) rotate(${offset / 20}deg)` }}
         className={`bg-surface border-border relative w-full touch-pan-y overflow-hidden rounded-2xl border shadow-md select-none ${dragging ? "" : "motion-safe:transition-transform motion-safe:duration-300"}`}
       >
-        <Link href={`/people/${userId}`} draggable={false} className="block">
-          <div className="bg-muted aspect-4/5 w-full">
-            {photoId && (
-              // Served by the authenticated /photos route, so not next/image (ADR 0019).
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={`/photos/${photoId}/large`}
-                alt=""
-                draggable={false}
-                className="size-full object-cover"
-              />
-            )}
-          </div>
-          <div className="flex flex-col gap-1 p-4">
-            <p className="text-heading-m text-fg font-semibold">
+        {/* Sized to the screen, with the details over the photo, so the buttons below are
+            always in view without scrolling. */}
+        <Link
+          href={`/people/${userId}`}
+          draggable={false}
+          className="bg-muted relative block h-[max(14rem,calc(100dvh-27rem))] w-full"
+        >
+          {photoId && (
+            // Served by the authenticated /photos route, so not next/image (ADR 0019).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/photos/${photoId}/large`}
+              alt=""
+              draggable={false}
+              className="size-full object-cover"
+            />
+          )}
+          <span className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-linear-to-t from-black/75 via-black/40 to-transparent px-4 pt-12 pb-3 text-white">
+            <span className="text-heading-m font-semibold">
               {name}, {age}
-              {isDemo && (
-                <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
-                  Demo
-                </span>
-              )}
-            </p>
-            <p className="text-body-s text-fg-muted">{distance}</p>
-            <p className="text-body-s text-fg-brand flex gap-1.5">
+              {isDemo && <span className="text-sm font-semibold opacity-80"> · Demo</span>}
+            </span>
+            <span className="text-body-s opacity-90">{distance}</span>
+            <span className="text-body-s flex gap-1.5">
               <SparklesIcon size={16} className="mt-0.5 shrink-0" />
               <span>{reason}</span>
-            </p>
-          </div>
+            </span>
+          </span>
         </Link>
         {hint && (
           <span
@@ -138,7 +140,7 @@ export function SwipeCard({
           aria-label={`Pass on ${name}`}
           disabled={pending || leaving !== null}
           onClick={() => decide("left")}
-          className="bg-subtle text-fg-muted flex size-16 items-center justify-center rounded-full shadow-md disabled:opacity-40"
+          className="bg-surface border-border text-fg-muted flex size-14 items-center justify-center rounded-full border shadow-md disabled:opacity-40"
         >
           <XIcon size={26} />
         </button>
@@ -147,7 +149,7 @@ export function SwipeCard({
           aria-label={`Like ${name}`}
           disabled={pending || leaving !== null || !canLike}
           onClick={() => decide("right")}
-          className="bg-brand text-on-brand flex size-16 items-center justify-center rounded-full shadow-md disabled:opacity-40"
+          className="bg-brand text-on-brand flex size-14 items-center justify-center rounded-full shadow-md disabled:opacity-40"
         >
           <HeartIcon size={28} />
         </button>

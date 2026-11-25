@@ -11,8 +11,9 @@ export function SortSelect({
 }) {
   const router = useRouter();
   return (
-    <label className="text-body-s text-fg-muted flex items-center gap-1.5">
-      Sorted by
+    <label className="text-body-s flex shrink-0 items-center">
+      {/* The choice reads on its own ("Most in common"); the label is for screen readers. */}
+      <span className="sr-only">Sort by</span>
       <select
         value={value}
         onChange={(e) => router.push(`/discover?sort=${e.target.value}`, { scroll: false })}
@@ -20,7 +21,7 @@ export function SortSelect({
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label.toLowerCase()}
+            {o.label}
           </option>
         ))}
       </select>

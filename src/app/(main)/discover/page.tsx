@@ -89,24 +89,31 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         </Link>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-2">
+      <div className="px-2">
         <ViewSwitch view={view} />
+      </div>
+      <div className="flex items-center justify-between gap-2 px-2">
+        <p
+          className="text-body-s text-fg-muted flex min-w-0 items-center gap-1.5 whitespace-nowrap"
+          aria-live="polite"
+        >
+          <span>{swipe ? `${total} to go` : `${total} ${total === 1 ? "person" : "people"}`}</span>
+          <span aria-hidden>·</span>
+          <span
+            className={`flex items-center gap-1 ${allowance.remaining > 0 ? "text-fg-brand" : "text-fg-danger"}`}
+            title={`Each like comes back ${LIKE_WINDOW_HOURS} hours after you use it.`}
+          >
+            <HeartIcon size={14} />
+            {allowance.remaining} likes left
+          </span>
+        </p>
         <SortSelect value={sort} options={SORTS} />
       </div>
-      <p className="text-body-s text-fg-muted px-2" aria-live="polite">
-        {swipe
-          ? `${total} ${total === 1 ? "person" : "people"} to decide on`
-          : `${total} ${total === 1 ? "person" : "people"}`}
-      </p>
-      <p
-        className={`text-body-s flex items-center gap-1.5 px-2 ${allowance.remaining > 0 ? "text-fg-brand" : "text-fg-danger"}`}
-        title={`Each like comes back ${LIKE_WINDOW_HOURS} hours after you use it.`}
-      >
-        <HeartIcon size={16} />
-        {allowance.remaining > 0
-          ? `${allowance.remaining} likes left`
-          : `No likes left right now. Each one comes back ${LIKE_WINDOW_HOURS} hours after you used it.`}
-      </p>
+      {allowance.remaining === 0 && (
+        <p className="text-body-s text-fg-danger px-2">
+          Each like comes back {LIKE_WINDOW_HOURS} hours after you used it.
+        </p>
+      )}
 
       {people.length === 0 ? (
         swipe ? (

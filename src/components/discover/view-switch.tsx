@@ -8,7 +8,7 @@ export function ViewSwitch({ view }: { view: DiscoverView }) {
   const [shown, setShown] = useOptimistic(view);
   const [, startTransition] = useTransition();
   return (
-    <div role="radiogroup" aria-label="View" className="bg-subtle flex rounded-full p-1">
+    <div role="radiogroup" aria-label="View" className="bg-subtle flex w-full rounded-full p-1">
       {DISCOVER_VIEWS.map((v) => (
         <button
           key={v.value}
@@ -21,7 +21,7 @@ export function ViewSwitch({ view }: { view: DiscoverView }) {
               await chooseView(v.value);
             })
           }
-          className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${shown === v.value ? "bg-surface text-fg shadow-sm" : "text-fg-muted"}`}
+          className={`flex-1 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${shown === v.value ? "bg-surface text-fg shadow-sm" : "text-fg-muted"}`}
         >
           {v.label}
         </button>
