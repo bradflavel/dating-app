@@ -36,3 +36,4 @@
 - Swipe loads one person per screen. After each decision the page refreshes for the next, which costs a request per person but keeps every decision on the server.
 - An accidental pass in Swipe can't be undone without Premium (ADR 0013). The pass button is plain and the drag needs a deliberate movement, but this is the trade-off of a fast swipe view.
 - Grid has no like buttons, by design: deciding happens with the full profile in view.
+- **The per-minute limit on likes and passes rose from 30 to 60** (it was set in [ADR 0022](0022-likes-passes-and-matches.md)). Testing showed a quick swiper reaches 30 in a minute. Sixty is still far below what a script would need to matter, and the daily allowance is unchanged.
