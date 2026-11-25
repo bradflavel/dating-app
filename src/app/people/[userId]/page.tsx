@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { CheckIcon, ChevronLeftIcon, MessageIcon, SparklesIcon } from "@/components/icons";
 import { LikeButtons } from "@/components/likes/like-buttons";
+import { SafetyMenu } from "@/components/safety/safety-menu";
 import { getVisibleProfile } from "@/discovery/data";
 import { lifestyleChips } from "@/discovery/describe";
 import { likeAllowance } from "@/likes/data";
@@ -78,6 +79,13 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
         >
           <ChevronLeftIcon size={22} />
         </Link>
+        <SafetyMenu
+          userId={person.userId}
+          name={person.firstName}
+          matched={person.matched}
+          after="discover"
+          className="bg-inverse/40 text-fg-inverse absolute top-4 right-4 backdrop-blur"
+        />
         {person.photoIds.length > 1 && (
           <p className="bg-inverse/40 text-fg-inverse absolute right-4 bottom-4 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur">
             Swipe for {person.photoIds.length - 1} more

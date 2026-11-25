@@ -61,6 +61,7 @@ export function Composer({
                 type="button"
                 onClick={() => {
                   setText(s);
+                  setError(null);
                   box.current?.focus();
                 }}
                 className="bg-brand-subtle text-fg-brand text-body-s w-56 shrink-0 rounded-xl px-3 py-2 text-left"
@@ -85,7 +86,10 @@ export function Composer({
           id="message"
           ref={box}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setError(null);
+          }}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder={isOpener ? `Say something to ${name}…` : "Message"}
@@ -100,7 +104,8 @@ export function Composer({
           <SendIcon size={20} />
         </button>
       </form>
-      {isOpener && (
+      {/* An error replaces the length hint, so the two never contradict each other. */}
+      {isOpener && !error && (
         <p
           className={`text-caption ${short ? "text-fg-muted" : "text-fg-success"}`}
           aria-live="polite"

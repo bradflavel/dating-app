@@ -27,3 +27,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0021](0021-deeper-filters-and-dealbreakers.md)              | Deeper filters: preferences, mutual dealbreakers and "filter only what you share"    | Accepted           |
 | [0022](0022-likes-passes-and-matches.md)                     | Likes, passes and matches                                                            | Accepted           |
 | [0023](0023-messaging-between-matches.md)                    | Messaging between matches                                                            | Accepted           |
+| [0024](0024-blocking-reporting-and-moderation.md)            | Blocking, unmatching, reporting and moderation                                       | Accepted           |

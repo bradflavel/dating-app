@@ -2,14 +2,27 @@
 import { useState } from "react";
 import { authClient } from "@/auth/client";
 
-export function SignInButton() {
+/** Why the last Google sign-in failed, from Better Auth's ?error= code. */
+const SIGN_IN_ERRORS: Record<string, string> = {
+  ACCOUNT_SUSPENDED:
+    "This account has been suspended after a report. If you think that's a mistake, contact support.",
+};
+
+export function SignInButton({ failure }: { failure?: string }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    failure ? (SIGN_IN_ERRORS[failure] ?? "Sign-in didn't finish. Please try again.") : null,
+  );
 
   async function signIn() {
     setPending(true);
     setError(null);
-    const { error } = await authClient.signIn.social({ provider: "google", callbackURL: "/home" });
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: "/home",
+      // Failures (like a suspended account) come back here with ?error=CODE.
+      errorCallbackURL: "/",
+    });
     // On success the browser is already navigating to Google, so only failures land here.
     if (error) {
       setError("Couldn't start Google sign-in. Please try again.");

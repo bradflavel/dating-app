@@ -38,3 +38,13 @@ I chose option 3.
 - Deleting an account deletes its photo records, but the database can't reach blob storage, so the files themselves need deleting by the app. There's no account deletion feature yet. When it's built, it must delete the files too, and a periodic clean-up of files with no record is a good backstop. Both are on the roadmap.
 - Image moderation is still out of scope for v1 and handled through reports in Phase 5, as ADR 0007 said.
 - Upload rate limiting (beyond the six-photo cap) is part of Phase 7's rate limiting work.
+
+## Update (2026-11-25): previews can't change production's files
+
+Preview deployments share production's Blob store, and since [ADR 0016](0016-database-access-and-migrations.md)'s preview branching, their database starts as a copy of production's. So a preview lists production's photo records, and removing demo profiles or a photo on a preview deleted the files that production's records still point to. I found this when demo photos stopped loading on a preview.
+
+I considered a separate Blob store for previews. That would make every photo copied from production unreadable on previews, so I chose to keep one store and make previews read-only towards production's files instead:
+
+- **On previews, writes and deletes go under a `previews/` prefix**, and reads try the preview's copy first, then production's (`previewSafe` in `src/photos/storage.ts`). Production is unchanged.
+- **Files already deleted can't be recovered.** Profiles whose photos were removed this way need new photos. For demo profiles, that means removing and recreating them at `/demo`.
+- **Preview files are never cleaned up automatically.** They're small and few, and the periodic clean-up of files with no record (see Consequences) should cover the `previews/` prefix too.

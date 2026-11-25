@@ -89,6 +89,29 @@ export function memoryStorage(): PhotoStorage & { files: Map<string, Buffer> } {
   };
 }
 
+/** Where preview deployments keep the files they write. */
+export const PREVIEW_PREFIX = "previews/";
+
+/**
+ * Storage for preview deployments, which can read production's files but never change
+ * them (ADR 0019, update 2026-11-25).
+ *
+ * Previews share production's Blob store, and their database starts as a copy of
+ * production's, so the photos they list are production's files. Writes and deletes go
+ * under their own prefix; reads try the preview's copy first, then production's. Without
+ * this, removing demo profiles or a photo on a preview deleted the files production
+ * still uses.
+ */
+export function previewSafe(inner: PhotoStorage, prefix = PREVIEW_PREFIX): PhotoStorage {
+  return {
+    put: (pathname, body, contentType) => inner.put(prefix + pathname, body, contentType),
+    async get(pathname) {
+      return (await inner.get(prefix + pathname)) ?? inner.get(pathname);
+    },
+    delete: (pathnames) => inner.delete(pathnames.map((p) => prefix + p)),
+  };
+}
+
 let storage: PhotoStorage | undefined;
 
 export function photoStorage(): PhotoStorage {
@@ -96,7 +119,8 @@ export function photoStorage(): PhotoStorage {
   // On Vercel, BLOB_STORE_ID plus the deployment's short-lived OIDC credentials (the
   // default for new Blob connections). A static BLOB_READ_WRITE_TOKEN also works.
   if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) {
-    return (storage = vercelBlob);
+    return (storage =
+      process.env.VERCEL_ENV === "production" ? vercelBlob : previewSafe(vercelBlob));
   }
   // Local-only. Refused on Vercel, so a missing Blob store fails loudly instead of
   // writing photos somewhere temporary.

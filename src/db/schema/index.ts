@@ -7,6 +7,7 @@
  * - discovery.ts: deeper Discover filters
  * - likes.ts: likes, passes and matches
  * - chat.ts: messages between matches
+ * - safety.ts: blocks, reports and suspended accounts
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
@@ -17,3 +18,4 @@ export * from "./rate-limit";
 export * from "./discovery";
 export * from "./likes";
 export * from "./chat";
+export * from "./safety";

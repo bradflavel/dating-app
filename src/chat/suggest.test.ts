@@ -6,15 +6,17 @@ const { normaliseMessage, suggestOpeners } = await import("./data");
 
 describe("suggestOpeners", () => {
   it("starts from shared interests, then theirs", () => {
-    expect(suggestOpeners(["Hiking", "Jazz"], ["Hiking", "Jazz", "Pottery", "Chess"])).toEqual([
+    expect(
+      suggestOpeners(["Hiking", "Jazz"], ["Hiking", "Jazz", "Pottery", "Chess"]).slice(0, 3),
+    ).toEqual([
       "I see you're into Hiking too. What got you into it?",
       "I've never really tried Pottery. What do you enjoy about it?",
       "Another Jazz fan! Any recommendations?",
     ]);
   });
 
-  it("always offers something", () => {
-    expect(suggestOpeners([], [])).toHaveLength(1);
+  it("always offers something, even with no interests", () => {
+    expect(suggestOpeners([], [])).toHaveLength(2);
   });
 });
 

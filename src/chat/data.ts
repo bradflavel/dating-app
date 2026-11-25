@@ -3,7 +3,8 @@ import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { matches, messages, photos, profiles } from "@/db/schema";
-import { getVisibleProfile, type Viewer } from "@/discovery/data";
+import { canSeeProfile, getVisibleProfile, type Viewer } from "@/discovery/data";
+import { blockedBetween, suspended } from "@/safety/sql";
 import {
   MAX_MESSAGE_LENGTH,
   MIN_OPENER_LENGTH,
@@ -14,7 +15,8 @@ import {
 /**
  * Messaging between matches (ADR 0014, ADR 0023). The rules, all enforced here:
  *
- * - Only matched people can message or read a conversation.
+ * - Only matched people can message or read a conversation, and only while they can
+ *   see each other: a block or suspension ends it (ADR 0024).
  * - The first message of a conversation is an "opener": at least 20 characters, and not
  *   a near-copy of the sender's own recent openers (pg_trgm similarity).
  * - Messages are stored per pair and kept, so later safety features (reports) can see
@@ -59,6 +61,37 @@ const DEMO_REPLIES = [
   "Same here! Coffee first, then we'll see where the day goes.",
 ];
 
+/** Someone's recent openers: the first message of each of their conversations. */
+const recentOpeners = (senderId: string) => sql`
+  select m.body from messages m
+  where m.sender_id = ${senderId} and not exists (
+    select 1 from messages e
+    where e.user_a = m.user_a and e.user_b = m.user_b and e.created_at < m.created_at)
+  order by m.created_at desc
+  limit ${OPENERS_COMPARED}`;
+
+/**
+ * The ideas that wouldn't be refused as a near-copy of the sender's own openers, in
+ * order. The ideas come from templates, so one used before would otherwise be offered
+ * again and then rejected.
+ */
+async function sendableIdeas(senderId: string, ideas: string[]): Promise<string[]> {
+  if (ideas.length === 0) return [];
+  const list = sql.join(
+    ideas.map((i) => sql`${i}`),
+    sql`, `,
+  );
+  const rows = await getDb()
+    .execute<{ idea: string }>(
+      sql`select i.idea from unnest(array[${list}]::text[]) with ordinality as i(idea, n)
+        where coalesce((select max(similarity(o.body, i.idea)) from (${recentOpeners(senderId)}) o), 0)
+          < ${OPENER_SIMILARITY_LIMIT}
+        order by i.n`,
+    )
+    .then((r) => r.rows);
+  return rows.map((r) => r.idea);
+}
+
 export async function sendMessage(viewer: Viewer, otherId: string, input: string) {
   const body = normaliseMessage(input);
   if (body.length === 0) throw new InvalidMessageError("Write a message first.");
@@ -66,6 +99,8 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
     throw new InvalidMessageError(`Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
   }
   const p = pair(viewer.id, otherId);
+  // Blocking deletes the match too, but a suspension leaves it, so check both here.
+  if (!(await canSeeProfile(viewer, otherId))) throw new NotMatchedError();
 
   return getDb().transaction(async (tx) => {
     // Lock both people (in a fixed order), so "is this the first message?" can't race.
@@ -95,19 +130,12 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
       // their conversations).
       const [{ closest }] = await tx
         .execute<{ closest: number | null }>(
-          sql`
-        select max(similarity(o.body, ${body})) as closest from (
-          select m.body from messages m
-          where m.sender_id = ${viewer.id} and not exists (
-            select 1 from messages e
-            where e.user_a = m.user_a and e.user_b = m.user_b and e.created_at < m.created_at)
-          order by m.created_at desc
-          limit ${OPENERS_COMPARED}) o`,
+          sql`select max(similarity(o.body, ${body})) as closest from (${recentOpeners(viewer.id)}) o`,
         )
         .then((r) => r.rows);
       if ((closest ?? 0) >= OPENER_SIMILARITY_LIMIT) {
         throw new InvalidMessageError(
-          "This is very like a first message you've sent before. Make it about them.",
+          "You've sent a first message very like this to someone else. Change it so it's about them.",
         );
       }
     }
@@ -168,23 +196,41 @@ export async function openConversation(viewer: Viewer, otherId: string) {
       body: m.body,
       createdAt: m.createdAt,
     })),
-    suggestions: suggestOpeners(profile.sharedInterests, profile.interests),
+    // Only for a first message, and never one the opener check would refuse.
+    suggestions:
+      rows.length === 0
+        ? (
+            await sendableIdeas(
+              viewer.id,
+              suggestOpeners(profile.sharedInterests, profile.interests),
+            )
+          ).slice(0, IDEAS_SHOWN)
+        : [],
   };
 }
 
+/** How many opener ideas are shown at once. */
+const IDEAS_SHOWN = 3;
+
 /**
- * Starting points for a first message, taken from the other person's profile (ADR 0014).
- * They're prompts to personalise, never sent as they are.
+ * Starting points for a first message, taken from the other person's profile (ADR 0014),
+ * best first. They're prompts to personalise. Each shape can only be sent once as it is,
+ * because the next would be a near-copy, so there are several.
  */
 export function suggestOpeners(shared: string[], theirs: string[]): string[] {
   const notShared = theirs.filter((i) => !shared.includes(i));
+  const any = [...shared, ...notShared];
   const ideas = [
     shared[0] && `I see you're into ${shared[0]} too. What got you into it?`,
     notShared[0] && `I've never really tried ${notShared[0]}. What do you enjoy about it?`,
     shared[1] && `Another ${shared[1]} fan! Any recommendations?`,
     notShared[1] && `${notShared[1]} caught my eye on your profile. How did you get into it?`,
-  ].filter((s): s is string => Boolean(s));
-  return ideas.length > 0 ? ideas.slice(0, 3) : ["What does a great weekend look like for you?"];
+    any[0] && `Okay, important question: what's your favourite thing about ${any[0]}?`,
+    any[1] && `If I wanted to try ${any[1]}, where should I start?`,
+    "What does a great weekend look like for you?",
+    "What's something you're looking forward to this month?",
+  ];
+  return ideas.filter((s): s is string => Boolean(s));
 }
 
 export type ConversationSummary = {
@@ -198,7 +244,7 @@ export type ConversationSummary = {
   unread: number;
 };
 
-/** Every match, with its latest message, newest activity first. */
+/** Every match, with its latest message, newest activity first. Hidden people are left out. */
 export async function listConversations(userId: string): Promise<ConversationSummary[]> {
   const other = sql`case when ${matches.userA} = ${userId} then ${matches.userB} else ${matches.userA} end`;
   const pairOf = sql`m2.user_a = ${matches.userA} and m2.user_b = ${matches.userB}`;
@@ -222,7 +268,13 @@ export async function listConversations(userId: string): Promise<ConversationSum
     })
     .from(matches)
     .innerJoin(profiles, eq(profiles.userId, other))
-    .where(or(eq(matches.userA, userId), eq(matches.userB, userId)))
+    .where(
+      and(
+        or(eq(matches.userA, userId), eq(matches.userB, userId)),
+        sql`not ${blockedBetween(sql`${userId}`, profiles.userId)}`,
+        sql`not ${suspended(profiles.userId)}`,
+      ),
+    )
     .orderBy(
       desc(
         sql`coalesce((select max(m2.created_at) from messages m2 where ${pairOf}), ${matches.createdAt})`,
