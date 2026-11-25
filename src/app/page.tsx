@@ -5,13 +5,13 @@ import { getCurrentUser } from "@/auth/session";
 import { SignInButton } from "./sign-in-button";
 import { WelcomeHero } from "./welcome-hero";
 
-export default function Welcome() {
+export default function Welcome({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end gap-8 px-6 pt-16 pb-10">
       <WelcomeHero />
       {/* Reading the session is request-time, so it streams in behind this boundary. */}
       <Suspense fallback={<SignInButton />}>
-        <WelcomeActions />
+        <WelcomeActions searchParams={searchParams} />
       </Suspense>
       <p className="text-caption text-fg-subtle text-center">
         By continuing you agree to the Terms and Privacy Policy. You must be 18 or older.
@@ -20,7 +20,8 @@ export default function Welcome() {
   );
 }
 
-async function WelcomeActions() {
+async function WelcomeActions({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const { error } = await searchParams;
   const user = await getCurrentUser().catch((error: unknown) => {
     // Let Next's own control-flow signals through (e.g. "render this at request time"),
     // otherwise the signed-out view would be baked into the static page at build time.
@@ -29,7 +30,7 @@ async function WelcomeActions() {
     console.error("Welcome: session check failed:", error instanceof Error ? error.name : error);
     return null;
   });
-  if (!user) return <SignInButton />;
+  if (!user) return <SignInButton failure={typeof error === "string" ? error : undefined} />;
   return (
     <Link
       href="/home"
