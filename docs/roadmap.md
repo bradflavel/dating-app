@@ -22,6 +22,7 @@ Each phase is delivered as one or more pull requests from `feat/*` branches, eac
 - **Trilateration**: stored locations are rounded to ~1 km ([ADR 0018](adr/0018-profile-data-location-and-consent.md)). Phase 4 must also bucket displayed distances and rate-limit searches.
 - **Photo files on account deletion**: deleting an account removes photo records, but the files in Blob storage must be deleted by the app ([ADR 0019](adr/0019-private-photos-processed-on-the-server.md)). Build this with account deletion, plus a periodic clean-up of files with no record.
 - **Photo access** follows the Discover visibility rule ([ADR 0020](adr/0020-discover-mutual-visibility-and-demo-profiles.md)), extended by matches (4c), blocks and suspensions (5b), plus moderators for reported people ([ADR 0024](adr/0024-blocking-reporting-and-moderation.md)).
+- **Preview photo files** go under `previews/` in the shared Blob store and are never cleaned up ([ADR 0019](adr/0019-private-photos-processed-on-the-server.md) update). Include them in the orphaned-file clean-up.
 - **Report retention**: reports and their copies outlive deleted accounts ([ADR 0024](adr/0024-blocking-reporting-and-moderation.md)). Add a retention limit (e.g. delete resolved reports after a year) before real users.
 - **Moderation follow-ups**: an appeal route and email for suspended people, and report claiming if there's ever more than one moderator.
 - **Discover performance**: the visibility query doesn't use the location index yet. Phase 7's load test decides whether it needs one.
