@@ -1,6 +1,6 @@
 # 0008. Realtime chat via Ably
 
-- **Status:** Proposed (confirmed during Phase 5)
+- **Status:** Superseded by [0026](0026-realtime-signals-and-push-notifications.md)
 - **Date:** 2026-11-22
 
 ## Context
