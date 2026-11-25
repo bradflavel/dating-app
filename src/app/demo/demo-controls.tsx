@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { createDemo, removeDemo, type DemoResult } from "@/demo/actions";
+import { ageChats, createDemo, removeDemo, type DemoResult } from "@/demo/actions";
 
 export function DemoControls({ canCreate, canRemove }: { canCreate: boolean; canRemove: boolean }) {
   const [result, setResult] = useState<DemoResult>({});
@@ -29,6 +29,21 @@ export function DemoControls({ canCreate, canRemove }: { canCreate: boolean; can
       >
         Remove all demo profiles
       </button>
+      <div className="border-border flex flex-col gap-2 border-t pt-4">
+        <p className="text-body-s text-fg-muted">
+          Chats close a week into someone&rsquo;s turn, with a reminder at day 3. To try that
+          without waiting, move your demo chats 3 days back. Demo people reply to your first message
+          only, so after that it&rsquo;s their turn.
+        </p>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => run(ageChats)}
+          className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
+        >
+          Move my demo chats 3 days back
+        </button>
+      </div>
       <p role="status" className="text-body-s text-fg-muted min-h-5">
         {result.message ?? ""}
       </p>

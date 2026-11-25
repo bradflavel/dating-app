@@ -155,14 +155,17 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
       .values({ ...p, senderId: viewer.id, body })
       .returning({ id: messages.id });
 
-    // Demo people can't log in, so they reply with a canned line, a moment later.
+    // Demo people can't log in, so they answer an opener with a canned line, a moment
+    // later. Only the opener: after that they go quiet, so testers can also see what
+    // waiting on someone looks like (ADR 0025).
     const other = people.find((x) => x.userId === otherId);
-    if (other?.isDemo) {
+    if (other?.isDemo && count === 0) {
       await tx.insert(messages).values({
         ...p,
         senderId: otherId,
         body: DEMO_REPLIES[randomInt(DEMO_REPLIES.length)],
-        createdAt: sql`now() + interval '1 second'`,
+        // The real clock, just after the opener (now() is when the transaction began).
+        createdAt: sql`clock_timestamp()`,
       });
     }
     return sent;
