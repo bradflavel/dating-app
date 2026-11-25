@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HeartIcon, SparklesIcon, UserIcon } from "@/components/icons";
+import { MessageIcon, SparklesIcon, UserIcon } from "@/components/icons";
 
-// Chats joins when messaging lands (Phase 5), so there are no dead tabs.
+// "Likes" (who liked you) joins with Premium in Phase 6, so there are no dead tabs.
 const TABS = [
   { href: "/discover", label: "Discover", Icon: SparklesIcon },
-  { href: "/matches", label: "Matches", Icon: HeartIcon },
+  { href: "/chats", label: "Chats", Icon: MessageIcon },
   { href: "/home", label: "Profile", Icon: UserIcon },
 ] as const;
 

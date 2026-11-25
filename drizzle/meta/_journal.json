@@ -64,6 +64,13 @@
       "when": 1795558924801,
       "tag": "0008_discover_result_options",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795560948931,
+      "tag": "0009_chat",
+      "breakpoints": true
     }
   ]
 }

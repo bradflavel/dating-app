@@ -138,3 +138,16 @@ option {
   background-color: var(--color-surface);
   color: var(--color-fg);
 }
+
+/*
+ * iOS Safari zooms the page in when a text field under 16px gets focus, and leaves it
+ * zoomed afterwards, so the layout no longer fits the screen. Text fields on touch screens
+ * are therefore at least 16px. Unlayered, so it wins over Tailwind's text-* utilities.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  textarea,
+  select {
+    font-size: max(1rem, 16px);
+  }
+}

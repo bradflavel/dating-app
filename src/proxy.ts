@@ -20,6 +20,8 @@ export const config = {
     "/onboarding/:path*",
     "/discover/:path*",
     "/matches/:path*",
+    "/chats/:path*",
+    "/chat/:path*",
     "/filters/:path*",
     "/people/:path*",
     "/demo/:path*",

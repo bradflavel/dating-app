@@ -29,6 +29,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // On Android, the on-screen keyboard shrinks the page instead of covering it, so
+  // pinned bars (like the chat's message box) stay visible above it.
+  interactiveWidget: "resizes-content",
   // Also in globals.css; as a meta tag it applies before the stylesheet loads.
   colorScheme: "light dark",
 };

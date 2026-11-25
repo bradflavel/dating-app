@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // Matches became the Chats tab in Phase 5a.
+    return [{ source: "/matches", destination: "/chats", permanent: false }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

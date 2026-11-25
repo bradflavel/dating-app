@@ -21,7 +21,12 @@ export function MatchDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    ref.current?.showModal();
+    const dialog = ref.current;
+    dialog?.showModal();
+    // A modal dialog makes the rest of the document inert while it's open. Next keeps
+    // the previous page alive (hidden) after navigating, so without this the dialog
+    // would stay open and the next page couldn't be typed into.
+    return () => dialog?.close();
   }, []);
 
   return (
@@ -51,15 +56,14 @@ export function MatchDialog({
         <h2 id="match-title" className="font-display text-display-l font-semibold">
           It&rsquo;s a match
         </h2>
-        <p className="text-body-m text-fg-muted">
-          You and {name} like each other. Messaging is coming soon.
-        </p>
+        <p className="text-body-m text-fg-muted">You and {name} like each other.</p>
         <div className="flex w-full flex-col gap-2 pt-2">
           <Link
-            href={`/people/${userId}`}
+            href={`/chat/${userId}`}
+            onClick={() => ref.current?.close()}
             className="bg-brand text-on-brand rounded-full px-6 py-3 text-base font-semibold"
           >
-            View profile
+            Send a message
           </Link>
           <button
             type="button"
