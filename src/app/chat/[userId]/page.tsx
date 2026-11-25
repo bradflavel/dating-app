@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { openConversation } from "@/chat/data";
@@ -10,6 +9,7 @@ import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
 import { LiveRefresh } from "@/components/chat/live-refresh";
 import { ScrollToLatest } from "@/components/chat/scroll-to-latest";
+import { SafetyMenu } from "@/components/safety/safety-menu";
 import { ChevronLeftIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Chat" };
@@ -27,9 +27,10 @@ export default function ChatPage({ params }: PageProps<"/chat/[userId]">) {
 async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] }) {
   const { userId } = await params;
   const user = await requireUser();
-  // Only matches can see a conversation; to anyone else it doesn't exist.
+  // Only matches can see a conversation. Anything else (unmatched, blocked, or never
+  // matched) gets the same page, so it doesn't reveal which.
   const convo = await openConversation({ id: user.id, email: user.email }, userId);
-  if (!convo) notFound();
+  if (!convo) return <ChatUnavailable />;
   const { other, messages, suggestions } = convo;
 
   const header = (
@@ -58,6 +59,13 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
           )}
         </span>
       </Link>
+      <SafetyMenu
+        userId={other.userId}
+        name={other.firstName}
+        matched
+        after="chats"
+        className="text-fg ml-auto"
+      />
     </header>
   );
 
@@ -103,5 +111,25 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
       <ScrollToLatest count={messages.length} />
       <LiveRefresh seconds={CHAT_REFRESH_SECONDS} />
     </ChatShell>
+  );
+}
+
+function ChatUnavailable() {
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-6 py-16 text-center">
+      <h1 className="text-heading-m text-fg font-semibold">This chat has ended</h1>
+      <p className="text-body-m text-fg-muted">
+        The match ended, or this chat isn&rsquo;t available. If something about it worried you, you
+        can still report it from Safety on your profile.
+      </p>
+      <div className="flex justify-center gap-4 pt-2">
+        <Link href="/chats" className="text-fg-brand text-body-m font-semibold">
+          Back to chats
+        </Link>
+        <Link href="/safety" className="text-fg-brand text-body-m font-semibold">
+          Safety
+        </Link>
+      </div>
+    </div>
   );
 }

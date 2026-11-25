@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { isModerator } from "@/moderation/moderators";
 import { listPhotos } from "@/photos/data";
 import { getProfile, listInterests, nextOnboardingStep } from "@/profile/data";
 import { ageOn } from "@/profile/validation";
@@ -19,7 +20,7 @@ const EDIT_SECTIONS = [
   { label: "Location", href: "/onboarding/location" },
 ] as const;
 
-// Placeholder signed-in page until Discover arrives in Phase 4.
+/** The Profile tab: your profile, editing, safety and signing out. */
 export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 py-12">
@@ -82,7 +83,6 @@ async function Account() {
           ))}
         </ul>
       </div>
-      <p className="text-body-m text-fg-muted">Your profile is set up. Discover is coming next.</p>
       <nav aria-labelledby="edit-profile" className="flex flex-col gap-2">
         <h2 id="edit-profile" className="text-label-s text-fg-muted font-semibold">
           Edit your profile
@@ -101,6 +101,37 @@ async function Account() {
               </Link>
             </li>
           ))}
+        </ul>
+      </nav>
+      <nav aria-labelledby="safety-heading" className="flex flex-col gap-2">
+        <h2 id="safety-heading" className="text-label-s text-fg-muted font-semibold">
+          Safety
+        </h2>
+        <ul className="bg-surface border-border divide-border divide-y rounded-xl border">
+          <li>
+            <Link
+              href="/safety"
+              className="text-fg flex items-center justify-between px-5 py-4 text-base font-semibold"
+            >
+              Blocked people and reports
+              <span aria-hidden className="text-fg-subtle text-xl leading-none">
+                ›
+              </span>
+            </Link>
+          </li>
+          {isModerator(user.email) && (
+            <li>
+              <Link
+                href="/moderation"
+                className="text-fg flex items-center justify-between px-5 py-4 text-base font-semibold"
+              >
+                Moderation queue
+                <span aria-hidden className="text-fg-subtle text-xl leading-none">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )}
         </ul>
       </nav>
       <SignOutButton />
