@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { matches, messages, photos, profiles } from "@/db/schema";
 import { canSeeProfile, getVisibleProfile, type Viewer } from "@/discovery/data";
 import { blockedBetween, suspended } from "@/safety/sql";
+import { notifyMessage } from "@/notify/events";
 import { busyTimes, closeOverdue, countActiveChats } from "./closure";
 import { turnFor, type Turn } from "./turns";
 import {
@@ -107,7 +108,7 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
   // Blocking deletes the match too, but a suspension leaves it, so check both here.
   if (!(await canSeeProfile(viewer, otherId))) throw new NotMatchedError();
 
-  return getDb().transaction(async (tx) => {
+  const sent = await getDb().transaction(async (tx) => {
     // Lock both people (in a fixed order), so "is this the first message?" can't race.
     const people = await tx
       .select({ userId: profiles.userId, isDemo: profiles.isDemo })
@@ -170,6 +171,8 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
     }
     return sent;
   });
+  await notifyMessage(viewer.id, otherId);
+  return sent;
 }
 
 export type ChatMessage = { id: string; mine: boolean; body: string; createdAt: Date };

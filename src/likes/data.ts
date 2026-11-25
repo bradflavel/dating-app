@@ -3,6 +3,7 @@ import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { likes, matches, passes, photos, profiles } from "@/db/schema";
 import { isVisibleTo, type Viewer } from "@/discovery/data";
+import { notifyMatch } from "@/notify/events";
 import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "./options";
 
 /**
@@ -53,7 +54,7 @@ export async function likePerson(
   limit = DAILY_LIKES,
 ): Promise<{ matched: boolean }> {
   if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
-  return getDb().transaction(async (tx) => {
+  const result = await getDb().transaction(async (tx) => {
     // Lock both people, always in the same order (so two likes can't deadlock). This
     // serialises the liker's likes, so the count below can't be raced, and makes two
     // people liking each other at the same instant see each other's like, so the match
@@ -89,9 +90,18 @@ export async function likePerson(
       .from(likes)
       .where(and(eq(likes.likerId, targetId), eq(likes.likedId, viewer.id)));
     if (!likedBack) return { matched: false };
-    await tx.insert(matches).values(pair(viewer.id, targetId)).onConflictDoNothing();
-    return { matched: true };
+    const created = await tx
+      .insert(matches)
+      .values(pair(viewer.id, targetId))
+      .onConflictDoNothing()
+      .returning({ a: matches.userA });
+    return { matched: true, isNew: created.length > 0 };
   });
+  // Only a new match is announced; liking someone you already matched with isn't.
+  if (result.matched && "isNew" in result && result.isNew) {
+    await notifyMatch(viewer.id, targetId);
+  }
+  return { matched: result.matched };
 }
 
 /**

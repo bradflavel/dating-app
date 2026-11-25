@@ -43,6 +43,8 @@ export function FiltersForm({
   const [ageMax, setAgeMax] = useState(defaults.ageMax);
   const [distance, setDistance] = useState<string | null>(String(defaults.maxDistanceKm));
   const e = state.errors ?? {};
+  // Field errors show beside their fields, which may be scrolled out of view.
+  const fieldErrors = Object.keys(e).filter((k) => k !== "form").length;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-7" noValidate>
@@ -116,12 +118,13 @@ export function FiltersForm({
         errors={e}
       />
 
-      {e.form && (
-        <p role="alert" className="text-fg-danger text-body-s">
-          {e.form}
-        </p>
-      )}
-      <div className="mt-auto pt-4">
+      {/* Pinned to the bottom of the screen, so it's never a long scroll away. */}
+      <div className="bg-canvas/95 border-border sticky bottom-0 -mx-6 mt-auto flex flex-col gap-2 border-t px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+        {(e.form || fieldErrors > 0) && (
+          <p role="alert" className="text-fg-danger text-body-s">
+            {e.form ?? "Check the highlighted filters above."}
+          </p>
+        )}
         <SubmitButton pending={pending}>Show results</SubmitButton>
       </div>
     </form>

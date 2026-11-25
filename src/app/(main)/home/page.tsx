@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { NotificationSettings } from "@/components/notify/notification-settings";
 import { isModerator } from "@/moderation/moderators";
+import { vapidPublicKey } from "@/push/server";
 import { listPhotos } from "@/photos/data";
 import { getProfile, listInterests, nextOnboardingStep } from "@/profile/data";
 import { ageOn } from "@/profile/validation";
@@ -103,6 +105,12 @@ async function Account() {
           ))}
         </ul>
       </nav>
+      <section aria-labelledby="notify-heading" className="flex flex-col gap-2">
+        <h2 id="notify-heading" className="text-label-s text-fg-muted font-semibold">
+          Notifications
+        </h2>
+        <NotificationSettings publicKey={vapidPublicKey()} />
+      </section>
       <nav aria-labelledby="safety-heading" className="flex flex-col gap-2">
         <h2 id="safety-heading" className="text-label-s text-fg-muted font-semibold">
           Safety

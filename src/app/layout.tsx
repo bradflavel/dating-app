@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorker } from "@/components/notify/service-worker";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           the body keeps content out from under the status bar and home indicator. */}
       <body className="flex min-h-full flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );

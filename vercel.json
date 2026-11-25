@@ -5,8 +5,8 @@
   "buildCommand": "npm run db:migrate -- --on-deploy && npm run build",
   "crons": [
     {
-      "path": "/api/cron/close-chats",
-      "schedule": "17 15 * * *"
+      "path": "/api/cron/daily",
+      "schedule": "17 22 * * *"
     }
   ]
 }

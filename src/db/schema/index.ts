@@ -8,6 +8,7 @@
  * - likes.ts: likes, passes and matches
  * - chat.ts: messages, closures and busy extensions
  * - safety.ts: blocks, reports and suspended accounts
+ * - notify.ts: push subscriptions and sent reminders
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
@@ -19,3 +20,4 @@ export * from "./discovery";
 export * from "./likes";
 export * from "./chat";
 export * from "./safety";
+export * from "./notify";

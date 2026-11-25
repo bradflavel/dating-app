@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useScrollToLatest } from "./chat-shell";
+import { useScrollToLatest, useShowSending } from "./chat-shell";
 import { send } from "@/chat/actions";
 import { MAX_MESSAGE_LENGTH, MIN_OPENER_LENGTH } from "@/chat/options";
 import { SendIcon } from "@/components/icons";
@@ -25,6 +25,7 @@ export function Composer({
   const [pending, startTransition] = useTransition();
   const box = useRef<HTMLTextAreaElement>(null);
   const scrollToLatest = useScrollToLatest();
+  const showSending = useShowSending();
   const length = text.replace(/\s+/g, " ").trim().length;
   const short = isOpener && length < MIN_OPENER_LENGTH;
 
@@ -36,12 +37,19 @@ export function Composer({
 
   function submit() {
     if (length === 0 || short || pending) return;
+    // Show it straight away and clear the box, rather than waiting for the server.
+    const body = text;
     setError(null);
+    setText("");
     startTransition(async () => {
-      const result = await send(otherId, text);
-      if (result.error) setError(result.error);
-      else {
-        setText("");
+      showSending(body);
+      requestAnimationFrame(() => scrollToLatest());
+      const result = await send(otherId, body);
+      if (result.error) {
+        // Put it back so nothing is lost, with the reason.
+        setError(result.error);
+        setText(body);
+      } else {
         requestAnimationFrame(() => scrollToLatest());
       }
     });

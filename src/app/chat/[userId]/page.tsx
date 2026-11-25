@@ -9,6 +9,7 @@ import { ChatTime } from "@/components/chat/chat-time";
 import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
 import { LiveRefresh } from "@/components/chat/live-refresh";
+import { liveChannel } from "@/realtime/server";
 import { ScrollToLatest } from "@/components/chat/scroll-to-latest";
 import { TurnBanner } from "@/components/chat/turn-banner";
 import { SafetyMenu } from "@/components/safety/safety-menu";
@@ -164,7 +165,7 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
         )}
       </ol>
       <ScrollToLatest count={messages.length} />
-      <LiveRefresh seconds={CHAT_REFRESH_SECONDS} />
+      <LiveRefresh seconds={CHAT_REFRESH_SECONDS} channel={liveChannel(user.id)} />
     </ChatShell>
   );
 }
