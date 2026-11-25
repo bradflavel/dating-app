@@ -26,3 +26,15 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["value"];
 export const SORT_VALUES = SORTS.map((s) => s.value) as [Sort, ...Sort[]];
 export const DEFAULT_SORT: Sort = "common";
+
+/** How Discover shows results (Phase 4d). Remembered per person, so every device agrees. */
+export const DISCOVER_VIEWS = [
+  { value: "list", label: "List" },
+  { value: "grid", label: "Grid" },
+  { value: "swipe", label: "Swipe" },
+] as const;
+export type DiscoverView = (typeof DISCOVER_VIEWS)[number]["value"];
+export const DISCOVER_VIEW_VALUES = DISCOVER_VIEWS.map((v) => v.value) as [
+  DiscoverView,
+  ...DiscoverView[],
+];

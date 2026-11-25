@@ -7,7 +7,12 @@
  * - Location is stored coarse (rounded to ~1 km) to resist trilateration (ADR 0018).
  */
 import { sql } from "drizzle-orm";
-import { AGE_FILTER, DEFAULT_DISTANCE_KM, DISTANCE_STEPS_KM } from "@/discovery/options";
+import {
+  AGE_FILTER,
+  DEFAULT_DISTANCE_KM,
+  DISCOVER_VIEW_VALUES,
+  DISTANCE_STEPS_KM,
+} from "@/discovery/options";
 import {
   boolean,
   date,
@@ -42,6 +47,7 @@ export const bodyTypeEnum = pgEnum("body_type", BODY_TYPE_VALUES);
 export const religionEnum = pgEnum("religion", RELIGION_VALUES);
 export const politicsEnum = pgEnum("politics", POLITICS_VALUES);
 export const consentKindEnum = pgEnum("consent_kind", ["sensitive_values"]);
+export const discoverViewEnum = pgEnum("discover_view", DISCOVER_VIEW_VALUES);
 
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -86,6 +92,8 @@ export const profiles = pgTable(
     hideLikedInDiscover: boolean().notNull().default(false),
     /** Discover: also list people you've passed on, read-only (ADR 0022). */
     showPassedInDiscover: boolean().notNull().default(false),
+    /** Discover: list, grid or swipe (Phase 4d). */
+    discoverView: discoverViewEnum().notNull().default("list"),
     /** Updated (at most hourly) when someone uses the app; inactive people are hidden. */
     lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     /** Fake profiles for testing. Only listed testers ever see them (ADR 0020). */
