@@ -9,6 +9,47 @@ import { MatchDialog } from "./match-dialog";
  * Pass and like (Figma "Discover" cards and "Profile detail"). A match opens the
  * "It's a match" pop-up over the current page; anything else updates the page in place.
  */
+/**
+ * Liking and passing on one person, shared by the buttons and the swipe card. A match
+ * opens the "It's a match" pop-up over the current page; anything else updates the page
+ * in place.
+ */
+export function useLikeActions({ userId, afterPass }: { userId: string; afterPass?: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [matched, setMatched] = useState(false);
+
+  function run(action: () => Promise<LikeResult>, next: (r: LikeResult) => void) {
+    setError(null);
+    startTransition(async () => {
+      const result = await action();
+      if (result.error) setError(result.error);
+      else next(result);
+    });
+  }
+
+  return {
+    pending,
+    error,
+    matched,
+    doLike: () =>
+      run(
+        () => like(userId),
+        (r) => r.matched && setMatched(true),
+      ),
+    doPass: () =>
+      run(
+        () => pass(userId),
+        () => afterPass && router.push(afterPass),
+      ),
+    closeMatch: () => {
+      setMatched(false);
+      router.refresh();
+    },
+  };
+}
+
 export function LikeButtons({
   userId,
   name,
@@ -25,19 +66,10 @@ export function LikeButtons({
   /** Where to go after passing (profile pages go back to Discover). */
   afterPass?: string;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [matched, setMatched] = useState(false);
-
-  function run(action: () => Promise<LikeResult>, next: (r: LikeResult) => void) {
-    setError(null);
-    startTransition(async () => {
-      const result = await action();
-      if (result.error) setError(result.error);
-      else next(result);
-    });
-  }
+  const { pending, error, matched, doLike, doPass, closeMatch } = useLikeActions({
+    userId,
+    afterPass,
+  });
 
   const big = size === "large";
   const button = `flex items-center justify-center rounded-full transition-opacity disabled:opacity-40 ${big ? "size-16 shadow-md" : "size-11"}`;
@@ -49,12 +81,7 @@ export function LikeButtons({
           type="button"
           aria-label={`Pass on ${name}`}
           disabled={pending}
-          onClick={() =>
-            run(
-              () => pass(userId),
-              () => afterPass && router.push(afterPass),
-            )
-          }
+          onClick={doPass}
           className={`${button} bg-subtle text-fg-muted`}
         >
           <XIcon size={big ? 26 : 20} />
@@ -63,12 +90,7 @@ export function LikeButtons({
           type="button"
           aria-label={`Like ${name}`}
           disabled={pending || likesLeft <= 0}
-          onClick={() =>
-            run(
-              () => like(userId),
-              (r) => r.matched && setMatched(true),
-            )
-          }
+          onClick={doLike}
           className={`${button} bg-brand text-on-brand`}
         >
           <HeartIcon size={big ? 28 : 20} />
@@ -80,15 +102,7 @@ export function LikeButtons({
         </p>
       )}
       {matched && (
-        <MatchDialog
-          userId={userId}
-          name={name}
-          photoId={photoId}
-          onClose={() => {
-            setMatched(false);
-            router.refresh();
-          }}
-        />
+        <MatchDialog userId={userId} name={name} photoId={photoId} onClose={closeMatch} />
       )}
     </div>
   );
