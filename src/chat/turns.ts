@@ -19,6 +19,10 @@ export type Turn =
       busy: boolean;
       /** Show the "it's been a while" nudge (only ever to the person whose turn it is). */
       nudge: boolean;
+      /** Whole days since the turn began. */
+      daysWaiting: number;
+      /** Whole days left before it closes, rounded up. */
+      daysLeft: number;
     };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,7 +41,15 @@ export function turnFor(
   );
   const mine = last.senderId !== viewerId;
   const nudge = mine && !busy && now.getTime() - last.at.getTime() >= REMIND_AFTER_DAYS * DAY;
-  return { kind: mine ? "mine" : "theirs", since: last.at, closesAt, busy, nudge };
+  return {
+    kind: mine ? "mine" : "theirs",
+    since: last.at,
+    closesAt,
+    busy,
+    nudge,
+    daysWaiting: Math.floor((now.getTime() - last.at.getTime()) / DAY),
+    daysLeft: daysUntil(closesAt, now),
+  };
 }
 
 /** Whole days left until a time, rounded up, never below zero. */

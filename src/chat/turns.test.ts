@@ -29,7 +29,13 @@ describe("turnFor", () => {
     const last = { senderId: "them", at: start };
     expect(turnFor("me", last, null)).toMatchObject({ closesAt: after(7), busy: false });
     const busy = turnFor("me", last, after(4), after(5));
-    expect(busy).toMatchObject({ closesAt: after(14), busy: true, nudge: false });
+    expect(busy).toMatchObject({
+      closesAt: after(14),
+      busy: true,
+      nudge: false,
+      daysWaiting: 5,
+      daysLeft: 9,
+    });
     // Busy from an earlier turn doesn't carry over.
     expect(turnFor("me", last, after(-2))).toMatchObject({ closesAt: after(7), busy: false });
   });

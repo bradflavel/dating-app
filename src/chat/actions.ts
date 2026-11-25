@@ -1,8 +1,10 @@
 "use server";
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
+import { ClosureError, closePolitely, dismissClosureNotice, markBusy } from "./closure";
 import { InvalidMessageError, NotMatchedError, sendMessage } from "./data";
 import { MAX_MESSAGE_LENGTH, MESSAGES_PER_MINUTE } from "./options";
 
@@ -31,4 +33,49 @@ export async function send(otherId: string, body: string): Promise<SendResult> {
   }
   refresh();
   return {};
+}
+
+const closeInput = z.object({
+  otherId: z.string().min(1).max(100),
+  message: z.coerce.number().int().min(0),
+});
+
+/** "I'm busy this week" (ADR 0025). */
+export async function sayBusy(otherId: string): Promise<SendResult> {
+  const user = await requireUser();
+  if (!z.string().min(1).max(100).safeParse(otherId).success) {
+    return { error: "That didn't work. Try again." };
+  }
+  try {
+    await markBusy(user.id, otherId);
+  } catch (error) {
+    if (error instanceof ClosureError) return { error: error.message };
+    throw error;
+  }
+  refresh();
+  return {};
+}
+
+/** Closes a chat politely with one of the preset messages, then goes back to Chats. */
+export async function closeChat(_: SendResult, formData: FormData): Promise<SendResult> {
+  const user = await requireUser();
+  const input = closeInput.safeParse({
+    otherId: formData.get("otherId"),
+    message: formData.get("message"),
+  });
+  if (!input.success) return { error: "Choose a closing message." };
+  try {
+    await closePolitely(user.id, input.data.otherId, input.data.message);
+  } catch (error) {
+    if (error instanceof ClosureError) return { error: error.message };
+    throw error;
+  }
+  redirect("/chats");
+}
+
+export async function dismissNotice(closureId: string): Promise<void> {
+  const user = await requireUser();
+  if (!z.uuid().safeParse(closureId).success) return;
+  await dismissClosureNotice(user.id, closureId);
+  refresh();
 }
