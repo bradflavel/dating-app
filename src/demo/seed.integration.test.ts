@@ -3,12 +3,20 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/db/client";
-import { likes, profiles, users } from "@/db/schema";
+import { likes, photos, profiles, users } from "@/db/schema";
 import { listDiscover } from "@/discovery/data";
+import { likePerson, passPerson } from "@/likes/data";
 import { resetServerEnvForTests } from "@/env";
 import { memoryStorage, setPhotoStorageForTests } from "@/photos/storage";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
-import { countDemoProfiles, createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
+import {
+  countDemoProfiles,
+  createDemoProfiles,
+  demoMatchesWaiting,
+  DemoSeedError,
+  makeDemosLikeTester,
+  removeDemoProfiles,
+} from "./seed";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 
@@ -94,6 +102,46 @@ describe.skipIf(!adminUrl)("demo profiles (real Postgres)", () => {
     expect(storage.files.size).toBe(0);
     // Real people are untouched.
     expect(await getDb().select().from(users).where(eq(users.id, tester.id))).toHaveLength(1);
+  }, 60_000);
+
+  it("says how many matches are waiting, and can add more likes from demo people only", async () => {
+    const tester = await realPerson();
+    process.env.DEMO_TESTER_EMAILS = tester.email;
+    // A real woman nearby whom the tester could see, who must never be made to like anyone.
+    const real = await realPerson();
+    await getDb()
+      .update(profiles)
+      .set({ gender: "woman", interestedIn: ["man"] })
+      .where(eq(profiles.userId, real.id));
+    await getDb().insert(photos).values({ userId: real.id, position: 0, width: 900, height: 1200 });
+    await createDemoProfiles(tester.id, 30);
+
+    // Decide on a couple of people: they no longer count as waiting.
+    const { people } = await listDiscover(tester, { sort: "common", pages: 5, undecided: true });
+    const demos = people.filter((p) => p.isDemo);
+    await passPerson(tester, demos[0].userId);
+    await likePerson(tester, demos[1].userId);
+    const before = await demoMatchesWaiting(tester);
+    expect(before.undecided).toBe(demos.length - 2);
+    const likedBefore = async () =>
+      new Set(
+        (await getDb().select().from(likes).where(eq(likes.likedId, tester.id))).map(
+          (l) => l.likerId,
+        ),
+      );
+    const passedLikedAlready = (await likedBefore()).has(demos[0].userId);
+
+    // Add likes until every undecided demo person likes the tester.
+    for (let i = 0; i < 20 && (await demoMatchesWaiting(tester)).likeYou < before.undecided; i++) {
+      await makeDemosLikeTester(tester);
+    }
+    expect((await demoMatchesWaiting(tester)).likeYou).toBe(before.undecided);
+    // Never a real person, and nobody the tester already decided on.
+    const after = await likedBefore();
+    expect(after.has(real.id)).toBe(false);
+    expect(after.has(demos[0].userId)).toBe(passedLikedAlready);
+
+    await removeDemoProfiles();
   }, 60_000);
 
   it("caps how many demo profiles can exist", async () => {

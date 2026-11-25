@@ -13,6 +13,7 @@ import {
   profiles,
   users,
 } from "@/db/schema";
+import { listDiscover, type Viewer } from "@/discovery/data";
 import { DISTANCE_STEPS_KM, type DistanceKm } from "@/discovery/options";
 import { addPhoto, photoPath } from "@/photos/data";
 import { PHOTO_VARIANTS } from "@/photos/limits";
@@ -305,4 +306,41 @@ export async function ageDemoChats(testerId: string, days: number): Promise<numb
     .set({ createdAt: sql`${busyExtensions.createdAt} - ${shift}` })
     .where(demoPair(busyExtensions));
   return moved.length;
+}
+
+/**
+ * Demo profiles the tester can currently swipe on (visible, not yet liked, passed or
+ * matched), and how many of them already like the tester, i.e. how many matches are
+ * waiting. Only demo profiles are counted, never real people.
+ */
+async function undecidedDemos(tester: Viewer) {
+  const { people } = await listDiscover(tester, { sort: "common", pages: 10, undecided: true });
+  const ids = people.filter((p) => p.isDemo).map((p) => p.userId);
+  if (ids.length === 0) return { ids, likers: new Set<string>() };
+  const rows = await getDb()
+    .select({ id: likes.likerId })
+    .from(likes)
+    .where(and(eq(likes.likedId, tester.id), inArray(likes.likerId, ids)));
+  return { ids, likers: new Set(rows.map((r) => r.id)) };
+}
+
+export async function demoMatchesWaiting(tester: Viewer) {
+  const { ids, likers } = await undecidedDemos(tester);
+  return { undecided: ids.length, likeYou: likers.size };
+}
+
+/**
+ * Has about half of the undecided demo profiles that don't like the tester yet like them,
+ * so matches can always be tried. Real people are never made to like anyone.
+ */
+export async function makeDemosLikeTester(tester: Viewer): Promise<number> {
+  const { ids, likers } = await undecidedDemos(tester);
+  const chosen = ids.filter((id) => !likers.has(id) && chance(0.5));
+  if (chosen.length > 0) {
+    await getDb()
+      .insert(likes)
+      .values(chosen.map((likerId) => ({ likerId, likedId: tester.id })))
+      .onConflictDoNothing();
+  }
+  return chosen.length;
 }
