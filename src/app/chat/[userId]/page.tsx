@@ -6,6 +6,7 @@ import { requireUser } from "@/auth/session";
 import { openConversation } from "@/chat/data";
 import { CHAT_REFRESH_SECONDS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
+import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
 import { LiveRefresh } from "@/components/chat/live-refresh";
 import { ScrollToLatest } from "@/components/chat/scroll-to-latest";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Chat" };
 
 export default function ChatPage({ params }: PageProps<"/chat/[userId]">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col">
+    <main className="flex flex-1 flex-col">
       <Suspense fallback={<p className="text-body-m text-fg-muted p-6">Loading…</p>}>
         <Chat params={params} />
       </Suspense>
@@ -31,37 +32,49 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
   if (!convo) notFound();
   const { other, messages, suggestions } = convo;
 
-  return (
-    <>
-      <header className="bg-canvas/95 border-border sticky top-0 z-10 flex items-center gap-3 border-b px-3 py-2.5 backdrop-blur">
-        <Link href="/chats" aria-label="Back to chats" className="text-fg -m-1 p-2">
-          <ChevronLeftIcon size={24} />
-        </Link>
-        <Link href={`/people/${other.userId}`} className="flex items-center gap-3">
-          {other.photoId ? (
-            // Served by the authenticated /photos route, so not next/image (ADR 0019).
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={`/photos/${other.photoId}/thumb`}
-              alt=""
-              className="bg-muted size-10 rounded-full object-cover"
-            />
-          ) : (
-            <span className="bg-muted size-10 rounded-full" />
+  const header = (
+    <header className="border-border flex items-center gap-3 border-b px-3 py-2.5">
+      <Link href="/chats" aria-label="Back to chats" className="text-fg -m-1 p-2">
+        <ChevronLeftIcon size={24} />
+      </Link>
+      <Link href={`/people/${other.userId}`} className="flex items-center gap-3">
+        {other.photoId ? (
+          // Served by the authenticated /photos route, so not next/image (ADR 0019).
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/photos/${other.photoId}/thumb`}
+            alt=""
+            className="bg-muted size-10 rounded-full object-cover"
+          />
+        ) : (
+          <span className="bg-muted size-10 rounded-full" />
+        )}
+        <span className="text-heading-s text-fg font-semibold">
+          {other.firstName}
+          {other.isDemo && (
+            <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
+              Demo
+            </span>
           )}
-          <span className="text-heading-s text-fg font-semibold">
-            {other.firstName}
-            {other.isDemo && (
-              <span className="bg-premium-subtle text-fg-premium ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-semibold">
-                Demo
-              </span>
-            )}
-          </span>
-        </Link>
-      </header>
+        </span>
+      </Link>
+    </header>
+  );
 
+  return (
+    <ChatShell
+      header={header}
+      composer={
+        <Composer
+          otherId={other.userId}
+          name={other.firstName}
+          isOpener={messages.length === 0}
+          suggestions={suggestions}
+        />
+      }
+    >
       <ol
-        className="flex flex-1 flex-col gap-2 px-4 py-4"
+        className="flex min-h-full flex-col gap-2 px-4 py-4"
         aria-label={`Messages with ${other.firstName}`}
       >
         {messages.length === 0 && (
@@ -87,15 +100,8 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
           </li>
         ))}
       </ol>
-
-      <Composer
-        otherId={other.userId}
-        name={other.firstName}
-        isOpener={messages.length === 0}
-        suggestions={suggestions}
-      />
       <ScrollToLatest count={messages.length} />
       <LiveRefresh seconds={CHAT_REFRESH_SECONDS} />
-    </>
+    </ChatShell>
   );
 }

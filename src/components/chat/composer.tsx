@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useScrollToLatest } from "./chat-shell";
 import { send } from "@/chat/actions";
 import { MAX_MESSAGE_LENGTH, MIN_OPENER_LENGTH } from "@/chat/options";
 import { SendIcon } from "@/components/icons";
@@ -23,14 +24,15 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const box = useRef<HTMLTextAreaElement>(null);
+  const scrollToLatest = useScrollToLatest();
   const length = text.replace(/\s+/g, " ").trim().length;
   const short = isOpener && length < MIN_OPENER_LENGTH;
 
   // Keep the newest message in view on arrival. (The box grows with its text, up to a
   // limit, using CSS field-sizing.)
   useEffect(() => {
-    window.scrollTo({ top: document.body.scrollHeight });
-  }, []);
+    scrollToLatest();
+  }, [scrollToLatest]);
 
   function submit() {
     if (length === 0 || short || pending) return;
@@ -40,17 +42,19 @@ export function Composer({
       if (result.error) setError(result.error);
       else {
         setText("");
-        requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
+        requestAnimationFrame(() => scrollToLatest());
       }
     });
   }
 
   return (
-    <div className="bg-canvas/95 border-border sticky bottom-0 flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+    <div className="bg-canvas border-border flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {isOpener && suggestions.length > 0 && text.length === 0 && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-caption text-fg-subtle">Ideas from {name}&rsquo;s profile</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <p className="text-caption text-fg-subtle">
+            Ideas from {name}&rsquo;s profile. Tap one to edit it
+          </p>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
             {suggestions.map((s) => (
               <button
                 key={s}
@@ -59,7 +63,7 @@ export function Composer({
                   setText(s);
                   box.current?.focus();
                 }}
-                className="border-border-brand text-fg-brand bg-brand-subtle shrink-0 rounded-full border px-3 py-1.5 text-left text-sm"
+                className="bg-brand-subtle text-fg-brand text-body-s w-56 shrink-0 rounded-xl px-3 py-2 text-left"
               >
                 {s}
               </button>
@@ -84,8 +88,8 @@ export function Composer({
           onChange={(e) => setText(e.target.value)}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder={isOpener ? `Say something about ${name}'s profile…` : "Message"}
-          className="bg-surface text-fg text-body-m border-border focus:border-border-brand field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-2xl border px-4 py-2.5 outline-none"
+          placeholder={isOpener ? `Say something to ${name}…` : "Message"}
+          className="bg-muted text-fg text-body-m placeholder:text-fg-muted focus:border-border-strong focus:bg-surface field-sizing-content max-h-40 min-h-11 flex-1 resize-none rounded-3xl border border-transparent px-4 py-2.5 outline-none"
         />
         <button
           type="submit"
