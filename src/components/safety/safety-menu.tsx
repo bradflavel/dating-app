@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { BanIcon, FlagIcon, HeartOffIcon, MoreIcon } from "@/components/icons";
+import { BanIcon, FlagIcon, HandWaveIcon, HeartOffIcon, MoreIcon } from "@/components/icons";
 import { block, unmatch } from "@/safety/actions";
 
 type Confirming = "block" | "unmatch" | null;
@@ -16,6 +16,7 @@ export function SafetyMenu({
   name,
   matched,
   after,
+  closeHref,
   className = "",
 }: {
   userId: string;
@@ -23,6 +24,8 @@ export function SafetyMenu({
   matched: boolean;
   /** Where to go once they're gone from this page. */
   after: "chats" | "discover";
+  /** In a chat that has started: a link to close it politely (ADR 0025). */
+  closeHref?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -106,6 +109,11 @@ export function SafetyMenu({
             </div>
           ) : (
             <>
+              {closeHref && (
+                <Link href={closeHref} onClick={() => ref.current?.close()} className={row}>
+                  <HandWaveIcon className="text-fg-muted" /> Close politely
+                </Link>
+              )}
               <Link href={`/report/${userId}`} onClick={() => ref.current?.close()} className={row}>
                 <FlagIcon className="text-fg-danger" /> Report {name}
               </Link>

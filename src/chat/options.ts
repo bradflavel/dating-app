@@ -15,3 +15,20 @@ export const OPENERS_COMPARED = 50;
 export const MESSAGES_PER_MINUTE = 20;
 /** How often an open chat checks for new messages until real-time delivery (Phase 5d). */
 export const CHAT_REFRESH_SECONDS = 5;
+
+/** Closure instead of ghosting (ADR 0014, ADR 0025). */
+/** Days into your turn before you're nudged to reply, say you're busy or close politely. */
+export const REMIND_AFTER_DAYS = 3;
+/** Days into your turn before the chat closes, and both people are told. */
+export const CLOSE_AFTER_DAYS = 7;
+/** Extra days "I'm busy this week" adds. Once per person per chat. */
+export const BUSY_EXTENSION_DAYS = 7;
+/** Chats with messages someone can have going before they must close one to start another. */
+export const MAX_ACTIVE_CHATS = 20;
+
+/** The kind closing messages people choose from. No free text, so a goodbye stays kind. */
+export const CLOSING_MESSAGES = [
+  "Thanks for chatting! I don't think we're the right match, but I wish you all the best.",
+  "I've enjoyed talking, but I'm not feeling a connection. Good luck out there!",
+  "I've met someone and want to see where it goes. Thanks for the chat, and all the best.",
+] as const;

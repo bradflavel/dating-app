@@ -3,9 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { listClosureNotices, type ClosureNotice } from "@/chat/closure";
 import { listConversations, type ConversationSummary } from "@/chat/data";
+import { MAX_ACTIVE_CHATS } from "@/chat/options";
 import { CHAT_REFRESH_SECONDS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
+import { DismissNotice } from "@/components/chat/dismiss-notice";
 import { LiveRefresh } from "@/components/chat/live-refresh";
 import { onboardingStatus } from "@/profile/guard";
 
@@ -42,27 +45,34 @@ async function Chats() {
   const user = await requireUser();
   const next = await onboardingStatus(user.id);
   if (next) redirect(`/onboarding/${next}`);
+  // Listing closes any overdue chats first, so the notices are read after it.
   const all = await listConversations(user.id);
+  const notices = await listClosureNotices(user.id);
   const fresh = all.filter((c) => c.lastBody === null);
   const talking = all.filter((c) => c.lastBody !== null);
+  const yourTurn = talking.filter((c) => c.turn.kind === "mine").length;
 
   if (all.length === 0) {
     return (
-      <div className="bg-subtle flex flex-col gap-2 rounded-xl p-5">
-        <p className="text-body-m text-fg font-semibold">No matches yet</p>
-        <p className="text-body-s text-fg-muted">
-          When someone you&rsquo;ve liked likes you back, you can start chatting here.
-        </p>
-        <Link href="/discover" className="text-fg-brand text-body-m font-semibold">
-          Go to Discover
-        </Link>
-      </div>
+      <>
+        <Notices notices={notices} />
+        <div className="bg-subtle flex flex-col gap-2 rounded-xl p-5">
+          <p className="text-body-m text-fg font-semibold">No matches yet</p>
+          <p className="text-body-s text-fg-muted">
+            When someone you&rsquo;ve liked likes you back, you can start chatting here.
+          </p>
+          <Link href="/discover" className="text-fg-brand text-body-m font-semibold">
+            Go to Discover
+          </Link>
+        </div>
+      </>
     );
   }
 
   return (
     <>
       <LiveRefresh seconds={CHAT_REFRESH_SECONDS * 2} />
+      <Notices notices={notices} />
       {fresh.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-label-s text-fg-muted px-2 font-semibold">New matches</h2>
@@ -84,7 +94,15 @@ async function Chats() {
         </section>
       )}
       <section className="flex flex-col gap-1">
-        <h2 className="text-label-s text-fg-muted px-2 font-semibold">Conversations</h2>
+        <div className="flex items-baseline justify-between px-2">
+          <h2 className="text-label-s text-fg-muted font-semibold">Conversations</h2>
+          {talking.length > 0 && (
+            <p className="text-caption text-fg-subtle">
+              {yourTurn > 0 && `${yourTurn} waiting on you · `}
+              {talking.length} of {MAX_ACTIVE_CHATS}
+            </p>
+          )}
+        </div>
         {talking.length === 0 ? (
           <p className="text-body-s text-fg-muted px-2">
             Pick a new match above and say something about their profile.
@@ -124,6 +142,7 @@ function ConversationRow({ c }: { c: ConversationSummary }) {
           {c.lastFromMe ? "You: " : ""}
           {c.lastBody}
         </p>
+        <TurnLine c={c} />
       </div>
       {unread && (
         <span className="bg-brand text-on-brand flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold">
@@ -132,5 +151,63 @@ function ConversationRow({ c }: { c: ConversationSummary }) {
         </span>
       )}
     </Link>
+  );
+}
+
+/** Whose turn it is, and how long is left when it's getting close (ADR 0025). */
+function TurnLine({ c }: { c: ConversationSummary }) {
+  const t = c.turn;
+  if (t.kind === "none") return null;
+  if (t.kind === "theirs") {
+    return (
+      <p className="text-caption text-fg-subtle">
+        {t.busy ? `${c.firstName} is busy this week` : `${c.firstName}'s turn`}
+      </p>
+    );
+  }
+  const left = t.daysLeft <= 1 ? "closes within a day" : `closes in ${t.daysLeft} days`;
+  return (
+    <p className={`text-caption font-semibold ${t.nudge ? "text-fg-premium" : "text-fg-brand"}`}>
+      Your turn{t.nudge || t.busy ? ` · ${left}` : ""}
+    </p>
+  );
+}
+
+/** Chats that closed instead of going silent, until dismissed (ADR 0014, ADR 0025). */
+function Notices({ notices }: { notices: ClosureNotice[] }) {
+  if (notices.length === 0) return null;
+  return (
+    <section aria-labelledby="closed-heading" className="flex flex-col gap-2">
+      <h2 id="closed-heading" className="text-label-s text-fg-muted px-2 font-semibold">
+        Closed chats
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {notices.map((n) => (
+          <li key={n.id} className="bg-subtle flex items-start gap-3 rounded-xl p-4">
+            <div className="text-body-s text-fg flex min-w-0 flex-1 flex-col gap-1.5">
+              {n.kind === "they-closed" ? (
+                <>
+                  <p>
+                    <span className="font-semibold">{n.firstName}</span> closed your chat:
+                  </p>
+                  <p className="text-fg-muted italic">&ldquo;{n.message}&rdquo;</p>
+                </>
+              ) : n.kind === "they-timed-out" ? (
+                <p>
+                  <span className="font-semibold">{n.firstName}</span> didn&rsquo;t reply within a
+                  week, so your chat closed. It happens, and it&rsquo;s not a reflection on you.
+                </p>
+              ) : (
+                <p>
+                  Your chat with <span className="font-semibold">{n.firstName}</span> closed because
+                  you didn&rsquo;t reply within a week. They were told.
+                </p>
+              )}
+            </div>
+            <DismissNotice id={n.id} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

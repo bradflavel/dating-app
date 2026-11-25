@@ -185,7 +185,7 @@ describe.skipIf(!adminUrl)("chat (real Postgres)", () => {
     expect((await openConversation(maya, alex.id))?.messages[0].body).toBe(tricky);
   });
 
-  it("has demo people reply, so chat can be tried", async () => {
+  it("has demo people answer an opener only, so both sides of a turn can be tried", async () => {
     const alex = await person("man");
     process.env.DEMO_TESTER_EMAILS = alex.email;
     const demo = await person("woman", "Demo", true);
@@ -193,6 +193,11 @@ describe.skipIf(!adminUrl)("chat (real Postgres)", () => {
     await sendMessage(alex, demo.id, opener);
     const convo = await openConversation(alex, demo.id);
     expect(convo?.messages.map((m) => m.mine)).toEqual([true, false]);
+    expect(convo?.turn).toMatchObject({ kind: "mine" });
+    await sendMessage(alex, demo.id, "Ha, nice! Mine too.");
+    const after = await openConversation(alex, demo.id);
+    expect(after?.messages.map((m) => m.mine)).toEqual([true, false, true]);
+    expect(after?.turn).toMatchObject({ kind: "theirs" });
   });
 
   it("deleting an account deletes its messages", async () => {

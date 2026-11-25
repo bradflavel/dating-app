@@ -1,9 +1,18 @@
 import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, like, sql, type AnyColumn } from "drizzle-orm";
 import sharp from "sharp";
 import { getDb } from "@/db/client";
-import { interests, likes, photos, profileInterests, profiles, users } from "@/db/schema";
+import {
+  busyExtensions,
+  interests,
+  likes,
+  messages,
+  photos,
+  profileInterests,
+  profiles,
+  users,
+} from "@/db/schema";
 import { DISTANCE_STEPS_KM, type DistanceKm } from "@/discovery/options";
 import { addPhoto, photoPath } from "@/photos/data";
 import { PHOTO_VARIANTS } from "@/photos/limits";
@@ -272,4 +281,28 @@ export async function removeDemoProfiles(): Promise<number> {
     .catch((error: unknown) => console.error("Couldn't delete some demo photo files", error));
   await db.delete(users).where(inArray(users.id, ids));
   return ids.length;
+}
+
+/**
+ * Moves a tester's chats with demo profiles back in time, so reminders and closing can be
+ * tried without waiting days (ADR 0025). Only ever touches pairs of this tester and a
+ * demo profile.
+ */
+export async function ageDemoChats(testerId: string, days: number): Promise<number> {
+  const shift = sql`(${days} * interval '1 day')`;
+  const demoPair = (t: { userA: AnyColumn; userB: AnyColumn }) =>
+    sql`${testerId} in (${t.userA}, ${t.userB}) and exists (
+      select 1 from ${profiles} d where d.is_demo
+        and d.user_id = case when ${t.userA} = ${testerId} then ${t.userB} else ${t.userA} end)`;
+  const db = getDb();
+  const moved = await db
+    .update(messages)
+    .set({ createdAt: sql`${messages.createdAt} - ${shift}` })
+    .where(demoPair(messages))
+    .returning({ id: messages.id });
+  await db
+    .update(busyExtensions)
+    .set({ createdAt: sql`${busyExtensions.createdAt} - ${shift}` })
+    .where(demoPair(busyExtensions));
+  return moved.length;
 }

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import {
   blocks,
+  busyExtensions,
   interests,
   likes,
   matches,
@@ -89,9 +90,12 @@ export async function canActOn(viewer: Viewer, otherId: string): Promise<boolean
   return visible || talked || blocked;
 }
 
-/** Ends everything between two people except their messages: match and both likes. */
+/** Ends everything between two people except their messages: match, likes, busy marks. */
 async function endConnection(tx: Tx, a: string, b: string) {
   const p = pair(a, b);
+  await tx
+    .delete(busyExtensions)
+    .where(and(eq(busyExtensions.userA, p.userA), eq(busyExtensions.userB, p.userB)));
   await tx.delete(matches).where(and(eq(matches.userA, p.userA), eq(matches.userB, p.userB)));
   await tx
     .delete(likes)

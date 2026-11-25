@@ -5,7 +5,10 @@ import { getDb } from "@/db/client";
 import { matches, messages, photos, profiles } from "@/db/schema";
 import { canSeeProfile, getVisibleProfile, type Viewer } from "@/discovery/data";
 import { blockedBetween, suspended } from "@/safety/sql";
+import { busyTimes, closeOverdue, countActiveChats } from "./closure";
+import { turnFor, type Turn } from "./turns";
 import {
+  MAX_ACTIVE_CHATS,
   MAX_MESSAGE_LENGTH,
   MIN_OPENER_LENGTH,
   OPENER_SIMILARITY_LIMIT,
@@ -99,6 +102,8 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
     throw new InvalidMessageError(`Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
   }
   const p = pair(viewer.id, otherId);
+  // A chat that's past its deadline closes now, rather than taking a late message.
+  await closeOverdue(viewer.id);
   // Blocking deletes the match too, but a suspension leaves it, so check both here.
   if (!(await canSeeProfile(viewer, otherId))) throw new NotMatchedError();
 
@@ -121,6 +126,11 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
       .from(messages)
       .where(samePair(viewer.id, otherId));
     if (count === 0) {
+      if ((await countActiveChats(tx, viewer.id)) >= MAX_ACTIVE_CHATS) {
+        throw new InvalidMessageError(
+          `You have ${MAX_ACTIVE_CHATS} chats going. Close one politely to start a new one.`,
+        );
+      }
       if (body.length < MIN_OPENER_LENGTH) {
         throw new InvalidMessageError(
           `Make your first message at least ${MIN_OPENER_LENGTH} characters, so it says something about you.`,
@@ -145,14 +155,17 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
       .values({ ...p, senderId: viewer.id, body })
       .returning({ id: messages.id });
 
-    // Demo people can't log in, so they reply with a canned line, a moment later.
+    // Demo people can't log in, so they answer an opener with a canned line, a moment
+    // later. Only the opener: after that they go quiet, so testers can also see what
+    // waiting on someone looks like (ADR 0025).
     const other = people.find((x) => x.userId === otherId);
-    if (other?.isDemo) {
+    if (other?.isDemo && count === 0) {
       await tx.insert(messages).values({
         ...p,
         senderId: otherId,
         body: DEMO_REPLIES[randomInt(DEMO_REPLIES.length)],
-        createdAt: sql`now() + interval '1 second'`,
+        // The real clock, just after the opener (now() is when the transaction began).
+        createdAt: sql`clock_timestamp()`,
       });
     }
     return sent;
@@ -161,8 +174,12 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
 
 export type ChatMessage = { id: string; mine: boolean; body: string; createdAt: Date };
 
-/** A conversation, or null if they aren't matched. Marks their messages as read. */
+/**
+ * A conversation, or null if they aren't matched (or it just closed). Marks their
+ * messages as read, and says whose turn it is.
+ */
 export async function openConversation(viewer: Viewer, otherId: string) {
+  await closeOverdue(viewer.id);
   if (!(await matchedWith(viewer.id, otherId))) return null;
   const profile = await getVisibleProfile(viewer, otherId);
   if (!profile) return null;
@@ -183,7 +200,20 @@ export async function openConversation(viewer: Viewer, otherId: string) {
     .from(messages)
     .where(samePair(viewer.id, otherId))
     .orderBy(asc(messages.createdAt), asc(messages.id));
+  const busy = await busyTimes(viewer.id, otherId);
+  const last = rows.at(-1);
+  const waitingOn = last ? (last.senderId === viewer.id ? otherId : viewer.id) : null;
+  const turn = turnFor(
+    viewer.id,
+    last ? { senderId: last.senderId, at: last.createdAt } : null,
+    waitingOn ? (busy.get(waitingOn) ?? null) : null,
+  );
   return {
+    turn,
+    /** "I'm busy" is offered on your turn, once per chat. */
+    canSayBusy: turn.kind === "mine" && !busy.has(viewer.id),
+    /** When each person said they're busy, shown in the chat. */
+    busy: [...busy].map(([userId, at]) => ({ mine: userId === viewer.id, at })),
     other: {
       userId: profile.userId,
       firstName: profile.firstName,
@@ -234,6 +264,7 @@ export function suggestOpeners(shared: string[], theirs: string[]): string[] {
 }
 
 export type ConversationSummary = {
+  turn: Turn;
   userId: string;
   firstName: string;
   photoId: string | null;
@@ -246,6 +277,7 @@ export type ConversationSummary = {
 
 /** Every match, with its latest message, newest activity first. Hidden people are left out. */
 export async function listConversations(userId: string): Promise<ConversationSummary[]> {
+  await closeOverdue(userId);
   const other = sql`case when ${matches.userA} = ${userId} then ${matches.userB} else ${matches.userA} end`;
   const pairOf = sql`m2.user_a = ${matches.userA} and m2.user_b = ${matches.userB}`;
   const rows = await getDb()
@@ -264,6 +296,10 @@ export async function listConversations(userId: string): Promise<ConversationSum
       >`(select m2.sender_id from messages m2 where ${pairOf} order by m2.created_at desc limit 1)`,
       lastAt: sql<string | null>`(select max(m2.created_at) from messages m2 where ${pairOf})`,
       unread: sql<number>`(select count(*)::int from messages m2 where ${pairOf} and m2.sender_id <> ${userId} and m2.read_at is null)`,
+      // When the person whose turn it is said they're busy (whoever didn't send last).
+      busyAt: sql<string | null>`(select b.created_at from busy_extensions b
+        where b.user_a = ${matches.userA} and b.user_b = ${matches.userB}
+          and b.user_id <> (select m2.sender_id from messages m2 where ${pairOf} order by m2.created_at desc limit 1))`,
       matchedAt: matches.createdAt,
     })
     .from(matches)
@@ -281,6 +317,11 @@ export async function listConversations(userId: string): Promise<ConversationSum
       ),
     );
   return rows.map((r) => ({
+    turn: turnFor(
+      userId,
+      r.lastSender && r.lastAt ? { senderId: r.lastSender, at: new Date(r.lastAt) } : null,
+      r.busyAt ? new Date(r.busyAt) : null,
+    ),
     userId: r.userId,
     firstName: r.firstName,
     photoId: r.photoId,

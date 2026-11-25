@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { requireUser } from "@/auth/session";
 import { isDemoTester } from "@/discovery/testers";
 import { consumeRateLimit } from "@/rate-limit";
-import { createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
+import { ageDemoChats, createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
 
 /** Demo tools are only for listed testers; to anyone else they don't exist. */
 async function requireTester() {
@@ -35,6 +35,24 @@ export async function removeDemo(): Promise<DemoResult> {
     const removed = await removeDemoProfiles();
     refresh();
     return { message: `Removed ${removed} demo profiles.` };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Moves your demo chats 3 days back, to try reminders and closing (ADR 0025). */
+export async function ageChats(): Promise<DemoResult> {
+  try {
+    const user = await requireTester();
+    const moved = await ageDemoChats(user.id, 3);
+    refresh();
+    return {
+      message:
+        moved === 0
+          ? "You have no demo chats with messages yet."
+          : `Moved your demo chats 3 days into the past.`,
+    };
   } catch (error) {
     if (error instanceof DemoSeedError) return { error: error.message };
     throw error;

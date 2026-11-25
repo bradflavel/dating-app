@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["syd1"],
-  "buildCommand": "npm run db:migrate -- --on-deploy && npm run build"
+  "buildCommand": "npm run db:migrate -- --on-deploy && npm run build",
+  "crons": [
+    {
+      "path": "/api/cron/close-chats",
+      "schedule": "17 15 * * *"
+    }
+  ]
 }

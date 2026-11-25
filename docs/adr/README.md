@@ -28,3 +28,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0022](0022-likes-passes-and-matches.md)                     | Likes, passes and matches                                                            | Accepted           |
 | [0023](0023-messaging-between-matches.md)                    | Messaging between matches                                                            | Accepted           |
 | [0024](0024-blocking-reporting-and-moderation.md)            | Blocking, unmatching, reporting and moderation                                       | Accepted           |
+| [0025](0025-closing-chats-instead-of-ghosting.md)            | Closing chats instead of ghosting: how it works                                      | Accepted           |
