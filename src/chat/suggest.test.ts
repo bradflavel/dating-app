@@ -15,8 +15,15 @@ describe("suggestOpeners", () => {
     ]);
   });
 
+  it("uses a different interest for each idea, so they don't overlap", () => {
+    const ideas = suggestOpeners(["Hiking", "Jazz"], ["Hiking", "Jazz", "Pottery", "Chess"]);
+    expect(ideas.filter((i) => i.includes("Hiking"))).toHaveLength(1);
+    expect(ideas.filter((i) => i.includes("Chess"))).toHaveLength(1);
+    expect(new Set(ideas).size).toBe(ideas.length);
+  });
+
   it("always offers something, even with no interests", () => {
-    expect(suggestOpeners([], [])).toHaveLength(2);
+    expect(suggestOpeners([], []).length).toBeGreaterThanOrEqual(6);
   });
 });
 

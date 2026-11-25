@@ -229,6 +229,11 @@ export async function openConversation(viewer: Viewer, otherId: string) {
       body: m.body,
       createdAt: m.createdAt,
     })),
+    /**
+     * No chat yet, and already at the limit: the page says so before anyone types, since
+     * sending would be refused.
+     */
+    atChatLimit: rows.length === 0 && (await countActiveChats(db, viewer.id)) >= MAX_ACTIVE_CHATS,
     // Only for a first message, and never one the opener check would refuse.
     suggestions:
       rows.length === 0
@@ -247,23 +252,44 @@ const IDEAS_SHOWN = 3;
 
 /**
  * Starting points for a first message, taken from the other person's profile (ADR 0014),
- * best first. They're prompts to personalise. Each shape can only be sent once as it is,
- * because the next would be a near-copy, so there are several.
+ * best first. They're prompts to personalise. Sending one nearly as it is uses up that
+ * wording (the next would be a near-copy), so there are many different ones, and each
+ * uses a different interest so they don't overlap.
  */
 export function suggestOpeners(shared: string[], theirs: string[]): string[] {
   const notShared = theirs.filter((i) => !shared.includes(i));
-  const any = [...shared, ...notShared];
-  const ideas = [
-    shared[0] && `I see you're into ${shared[0]} too. What got you into it?`,
-    notShared[0] && `I've never really tried ${notShared[0]}. What do you enjoy about it?`,
-    shared[1] && `Another ${shared[1]} fan! Any recommendations?`,
-    notShared[1] && `${notShared[1]} caught my eye on your profile. How did you get into it?`,
-    any[0] && `Okay, important question: what's your favourite thing about ${any[0]}?`,
-    any[1] && `If I wanted to try ${any[1]}, where should I start?`,
+  // Shared interests make the best openers; then theirs; then a few about the person.
+  const aboutShared = [
+    (s: string) => `I see you're into ${s} too. What got you into it?`,
+    (s: string) => `Another ${s} fan! Any recommendations?`,
+    (s: string) => `${s} is one of my favourite things too. What's the best part for you?`,
+    (s: string) => `Okay, ${s} people have to stick together. How long have you been into it?`,
+    (s: string) => `We both like ${s}! What's been a recent highlight?`,
+  ];
+  const aboutTheirs = [
+    (t: string) => `I've never really tried ${t}. What do you enjoy about it?`,
+    (t: string) => `${t} caught my eye on your profile. How did you get into it?`,
+    (t: string) => `If I wanted to try ${t}, where should I start?`,
+    (t: string) => `What's your favourite thing about ${t}?`,
+    (t: string) => `Tell me your best ${t} story.`,
+  ];
+  const general = [
     "What does a great weekend look like for you?",
     "What's something you're looking forward to this month?",
+    "What's the best thing you've eaten lately?",
+    "What's a small thing that always makes your day better?",
+    "If you had a free day tomorrow, how would you spend it?",
+    "What's something you've learned recently that surprised you?",
   ];
-  return ideas.filter((s): s is string => Boolean(s));
+  const fromShared = aboutShared.flatMap((f, i) => (shared[i] ? [f(shared[i])] : []));
+  const fromTheirs = aboutTheirs.flatMap((f, i) => (notShared[i] ? [f(notShared[i])] : []));
+  // Alternate the two, so the first few mix "we both like" with "tell me about yours".
+  const mixed: string[] = [];
+  for (let i = 0; i < Math.max(fromShared.length, fromTheirs.length); i++) {
+    if (fromShared[i]) mixed.push(fromShared[i]);
+    if (fromTheirs[i]) mixed.push(fromTheirs[i]);
+  }
+  return [...mixed, ...general];
 }
 
 export type ConversationSummary = {
