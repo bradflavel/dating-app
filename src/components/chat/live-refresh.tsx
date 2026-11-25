@@ -1,17 +1,19 @@
 "use client";
-import type { Realtime } from "ably";
+import type { PubSubClient } from "@ably/pubsub-device";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 /** How often to check anyway while real-time is connected, in case a signal was missed. */
 const SAFETY_NET_SECONDS = 60;
 
-let client: Promise<Realtime> | undefined;
-/** One Ably connection for the whole tab, shared by every page that listens. */
-function realtime(): Promise<Realtime> {
-  return (client ??= import("ably").then(
-    ({ Realtime }) =>
-      new Realtime({ authUrl: "/api/realtime/token", authMethod: "GET", closeOnUnload: true }),
+let client: Promise<PubSubClient> | undefined;
+/**
+ * One Ably connection for the whole tab, shared by every page that listens. Loaded only
+ * when needed, so pages that don't listen never download it.
+ */
+function realtime(): Promise<PubSubClient> {
+  return (client ??= import("@ably/pubsub-device").then(({ createClient }) =>
+    createClient({ authUrl: "/api/realtime/token", authMethod: "GET", closeOnUnload: true }),
   ));
 }
 

@@ -1,5 +1,5 @@
 import "server-only";
-import Ably from "ably";
+import { createHttpClient, type PubSubHttpClient } from "@ably/pubsub-server";
 
 /**
  * Real-time updates through Ably (ADR 0026). Each person has one channel, and the server
@@ -20,11 +20,15 @@ export function setRealtimePublisherForTests(next: Publisher | undefined): void 
   testPublisher = next;
 }
 
-let rest: Ably.Rest | undefined;
-function ably(): Ably.Rest | null {
+let rest: PubSubHttpClient | undefined;
+/**
+ * The server's Ably client. Ably's server package marks this traffic as a server's, so
+ * it doesn't count as a monthly active user; only browsers do (one per person).
+ */
+function ably(): PubSubHttpClient | null {
   const key = process.env.ABLY_API_KEY;
   if (!key) return null;
-  return (rest ??= new Ably.Rest({ key }));
+  return (rest ??= createHttpClient({ key }));
 }
 
 export function realtimeConfigured(): boolean {
@@ -45,7 +49,8 @@ export async function publishUpdate(userIds: string[]): Promise<void> {
 
 /**
  * A short-lived token that can only subscribe to this person's own channel. Ably checks
- * the capability, so a browser can't listen to anyone else or publish anything.
+ * the capability, so a browser can't listen to anyone else or publish anything. It carries
+ * the person's id as its client id, which Ably requires of every browser connection.
  */
 export async function tokenRequestFor(userId: string) {
   const client = ably();
