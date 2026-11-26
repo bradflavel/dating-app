@@ -47,8 +47,9 @@ I'm building Premium in three parts: 6a (payments, unlimited likes, "Likes you")
 - **Prompts.** A sync can be prompted by:
   - a verified webhook (`checkout.session.completed`, `customer.subscription.created`, `.updated` or `.deleted`)
   - returning from Checkout or the portal
+  - opening the Premium page, if the stored copy is more than a minute old (so someone who leaves the portal with the browser's back button still sees their change)
   - the daily job, as a safety net for any subscription whose paid period has passed
-- **What a sync does.** It fetches the subscription from Stripe and stores its status, period end and whether it's set to cancel.
+- **What a sync does.** It fetches the subscription from Stripe and stores its status, period end and whether it's set to cancel. Stripe marks a cancellation either with the older `cancel_at_period_end` flag or, from the portal on newer accounts, with a `cancel_at` date, so both count.
 - **One at a time.** Syncs for one person run under a per-person database lock, and each fetches after the previous one finished, so an older answer can't overwrite a newer one.
 - **Once per event.** Webhooks are checked against Stripe's signature before anything else. Each event id is recorded in the same transaction as its sync, so a redelivered event is skipped, and a failed sync is retried by Stripe.
 - **Signing up again.** Someone who subscribes again gets a new subscription. The stored one is only replaced if the new one grants Premium, or neither does and the new one is newer.

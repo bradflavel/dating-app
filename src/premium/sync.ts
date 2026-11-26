@@ -29,7 +29,11 @@ export function recordFrom(sub: Stripe.Subscription) {
   const environment = sub.metadata?.environment;
   if (!userId || !environment) return null;
   // Premium is one price, so one item. Its period is the subscription's.
-  const periodEnd = Math.max(0, ...sub.items.data.map((i) => i.current_period_end));
+  const periodEnd = Math.max(0, ...sub.items.data.map((i) => i.current_period_end)) || sub.created;
+  // Stripe marks a cancellation either way: the older cancel_at_period_end flag, or (from
+  // the customer portal on newer accounts) a cancel_at date. Both mean "ends, won't renew".
+  const cancelAt = sub.cancel_at ?? null;
+  const ends = sub.cancel_at_period_end || cancelAt !== null;
   return {
     userId,
     environment,
@@ -38,8 +42,9 @@ export function recordFrom(sub: Stripe.Subscription) {
       stripeCustomerId: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
       stripeSubscriptionId: sub.id,
       status: sub.status,
-      currentPeriodEnd: new Date((periodEnd || sub.created) * 1000),
-      cancelAtPeriodEnd: sub.cancel_at_period_end,
+      // When it renews, or when it ends if it's been cancelled (whichever comes first).
+      currentPeriodEnd: new Date(Math.min(periodEnd, cancelAt ?? periodEnd) * 1000),
+      cancelAtPeriodEnd: ends,
       stripeCreatedAt: new Date(sub.created * 1000),
     },
   };
@@ -168,6 +173,27 @@ export async function refreshPremium(userId: string): Promise<void> {
     .from(premiumSubscriptions)
     .where(eq(premiumSubscriptions.userId, userId));
   if (row) await syncSubscription(userId, row.id);
+}
+
+/**
+ * The Premium page's copy of the subscription, re-read from Stripe first if it's more
+ * than a minute old. So changes made in Stripe's portal show up even if the person comes
+ * back with the browser's back button instead of the portal's return link, or a webhook
+ * is late. If Stripe can't be reached, the stored copy is used.
+ */
+export async function freshenSubscription(userId: string): Promise<void> {
+  const [row] = await getDb()
+    .select({ id: premiumSubscriptions.stripeSubscriptionId })
+    .from(premiumSubscriptions)
+    .where(
+      sql`${premiumSubscriptions.userId} = ${userId} and ${premiumSubscriptions.syncedAt} < now() - interval '1 minute'`,
+    );
+  if (!row) return;
+  try {
+    await syncSubscription(userId, row.id);
+  } catch (error) {
+    console.error(`Couldn't refresh a subscription from Stripe: ${String(error)}`);
+  }
 }
 
 /**

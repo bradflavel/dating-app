@@ -11,9 +11,16 @@ import { resetServerEnvForTests } from "@/env";
 import { likeAllowance, LikeLimitError, likePerson, likesYou, passPerson } from "@/likes/data";
 import type { Gender } from "@/profile/options";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
-import { hasPremium } from "./data";
+import { getSubscription, hasPremium } from "./data";
 import { setBillingApiForTests } from "./stripe";
-import { handleStripeEvent, refreshLapsed, replaces, syncCheckout } from "./sync";
+import {
+  freshenSubscription,
+  handleStripeEvent,
+  refreshLapsed,
+  refreshPremium,
+  replaces,
+  syncCheckout,
+} from "./sync";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 const SECRET = "whsec_test_secret_for_tests_only";
@@ -96,7 +103,13 @@ describe.skipIf(!adminUrl)("Premium (real Postgres, fake Stripe)", () => {
     id: string,
     userId: string,
     status: Stripe.Subscription.Status,
-    { environment = "local", created = now() - 60, periodEnd = now() + 30 * 86400 } = {},
+    {
+      environment = "local",
+      created = now() - 60,
+      periodEnd = now() + 30 * 86400,
+      cancelAt = null as number | null,
+      cancelAtPeriodEnd = false,
+    } = {},
   ) {
     const sub = {
       id,
@@ -104,7 +117,8 @@ describe.skipIf(!adminUrl)("Premium (real Postgres, fake Stripe)", () => {
       customer: `cus_${userId.slice(0, 8)}`,
       status,
       created,
-      cancel_at_period_end: false,
+      cancel_at: cancelAt,
+      cancel_at_period_end: cancelAtPeriodEnd,
       metadata: { userId, environment },
       items: { data: [{ current_period_end: periodEnd }] },
     } as unknown as Stripe.Subscription;
@@ -274,6 +288,46 @@ describe.skipIf(!adminUrl)("Premium (real Postgres, fake Stripe)", () => {
     );
     const result = await likesYou(maya);
     expect(result.premium && result.people.map((p) => p.firstName)).toEqual(["Alex"]);
+  });
+
+  it("shows a cancellation however Stripe marks it, and Premium lasts until the end", async () => {
+    const alex = await person("man");
+    const periodEnd = now() + 30 * 86400;
+    await handleStripeEvent(
+      event("customer.subscription.created", stripeSays("sub_1", alex.id, "active", { periodEnd })),
+    );
+    expect((await getSubscription(alex.id))?.endsAtPeriodEnd).toBe(false);
+
+    // Newer accounts: the portal sets a cancel date rather than the old flag.
+    stripeSays("sub_1", alex.id, "active", { periodEnd, cancelAt: periodEnd });
+    await refreshPremium(alex.id);
+    const viaDate = await getSubscription(alex.id);
+    expect(viaDate?.endsAtPeriodEnd).toBe(true);
+    expect(viaDate?.renewsOrEndsAt.getTime()).toBe(periodEnd * 1000);
+    expect(await hasPremium(alex.id)).toBe(true);
+
+    stripeSays("sub_1", alex.id, "active", { periodEnd, cancelAtPeriodEnd: true });
+    await refreshPremium(alex.id);
+    expect((await getSubscription(alex.id))?.endsAtPeriodEnd).toBe(true);
+  });
+
+  it("re-reads a stored subscription on the Premium page once it's a minute old", async () => {
+    const alex = await person("man");
+    await handleStripeEvent(
+      event("customer.subscription.created", stripeSays("sub_1", alex.id, "active")),
+    );
+    // Cancelled in Stripe's portal, then back to the app without the return link.
+    stripeSays("sub_1", alex.id, "active", { cancelAtPeriodEnd: true });
+    fetched = [];
+    await freshenSubscription(alex.id);
+    expect(fetched).toEqual([]);
+
+    await getDb()
+      .update(premiumSubscriptions)
+      .set({ syncedAt: sql`now() - interval '2 minutes'` });
+    await freshenSubscription(alex.id);
+    expect(fetched).toEqual(["sub_1"]);
+    expect((await getSubscription(alex.id))?.endsAtPeriodEnd).toBe(true);
   });
 
   it("stores nothing for a deleted account", async () => {

@@ -16,7 +16,9 @@ export const premiumSubscriptions = pgTable(
     stripeSubscriptionId: text().notNull().unique(),
     /** Stripe's status (active, past_due, canceled...). Which ones grant Premium is in code. */
     status: text().notNull(),
+    /** When it renews, or when it ends if it's been cancelled. */
     currentPeriodEnd: timestamp({ withTimezone: true }).notNull(),
+    /** Cancelled: it ends at currentPeriodEnd and won't renew. */
     cancelAtPeriodEnd: boolean().notNull(),
     /** When Stripe created the subscription, to tell an older one from a newer one. */
     stripeCreatedAt: timestamp({ withTimezone: true }).notNull(),

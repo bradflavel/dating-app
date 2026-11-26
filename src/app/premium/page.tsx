@@ -7,6 +7,7 @@ import { BillingButton } from "@/components/premium/billing-button";
 import { billingConfigured } from "@/env";
 import { getSubscription, premiumPrice } from "@/premium/data";
 import { ALWAYS_FREE, PREMIUM_FEATURES } from "@/premium/options";
+import { freshenSubscription } from "@/premium/sync";
 
 export const metadata: Metadata = { title: "Premium" };
 
@@ -32,6 +33,7 @@ export default function PremiumPage({ searchParams }: PageProps<"/premium">) {
 
 async function Premium({ searchParams }: { searchParams: PageProps<"/premium">["searchParams"] }) {
   const [user, query] = await Promise.all([requireUser(), searchParams]);
+  if (billingConfigured()) await freshenSubscription(user.id);
   const [subscription, price] = await Promise.all([getSubscription(user.id), premiumPrice()]);
   const active = subscription?.active ?? false;
 
