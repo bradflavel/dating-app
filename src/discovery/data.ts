@@ -35,6 +35,8 @@ import {
   type DistanceKm,
   type Sort,
 } from "./options";
+import { travelCity } from "@/premium/cities";
+import { premiumActive } from "@/premium/sql";
 import { blockedBetween, suspended } from "@/safety/sql";
 import { isDemoTester } from "./testers";
 
@@ -58,7 +60,19 @@ const f = alias(discoveryFilters, "f");
 const ageOf = (birthdate: SQLWrapper) =>
   sql<number>`extract(year from age(current_date, ${birthdate}))::int`;
 
-const meters = sql<number>`ST_Distance(${c.location}::geography, ${v.location}::geography)`;
+/**
+ * Whether someone is in travel mode right now (ADR 0029): a travel city is set and they
+ * still have Premium. If Premium lapses, they're back home straight away, with no job
+ * needed to switch it off.
+ */
+const travelling = (p: typeof v | typeof c) =>
+  sql<boolean>`(${p.travelLocation} is not null and ${premiumActive(p.userId)})`;
+
+/** Where someone is for Discover: their travel city while travelling, otherwise home. */
+const placeOf = (p: typeof v | typeof c) =>
+  sql`(case when ${travelling(p)} then ${p.travelLocation} else ${p.location} end)`;
+
+const meters = sql<number>`ST_Distance(${placeOf(c)}::geography, ${placeOf(v)}::geography)`;
 
 /**
  * Distance bucket used for sorting, matching what's shown (src/discovery/distance.ts).
@@ -98,7 +112,7 @@ function mutuallyVisible(viewer: Viewer): SQL {
     sql`${v.gender} = any(${c.interestedIn})`,
     sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
     sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`,
-    sql`ST_DWithin(${c.location}::geography, ${v.location}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
+    sql`ST_DWithin(${placeOf(c)}::geography, ${placeOf(v)}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
     // Deeper filters (ADR 0021): each person's dealbreakers must be met by the other.
     meetsDealbreakers(v, c),
     meetsDealbreakers(c, v),
@@ -168,7 +182,15 @@ export type DiscoverPerson = {
   sharedInterests: string[];
   isDemo: boolean;
   relation: Relation;
+  /** The city they're visiting in travel mode, so nobody mistakes them for a local. */
+  visiting: string | null;
 };
+
+/** The travel city's key while someone is travelling, otherwise null. */
+const visitingKey = (p: typeof v | typeof c) =>
+  sql<string | null>`case when ${travelling(p)} then ${p.travelCity} end`;
+
+const cityLabel = (key: string | null) => (key ? (travelCity(key)?.label ?? null) : null);
 
 /** When this person liked the viewer, if they have. */
 const likedViewerAt = sql<Date | null>`(
@@ -200,7 +222,8 @@ export async function countLikesYou(viewer: Viewer): Promise<number> {
 /**
  * The Discover results. `undecided` is the swipe view: only people the viewer hasn't
  * liked, passed or matched with, so each card asks for a decision. `likesYou` lists the
- * people waiting in "Likes you" instead, most recent like first. Only likesYou() in
+ * people waiting in "Likes you" instead, most recent like first. `first` puts one person
+ * at the front, for swipe's undo. Only likesYou() in
  * src/likes/data.ts asks for that list, after checking Premium.
  */
 export async function listDiscover(
@@ -210,7 +233,8 @@ export async function listDiscover(
     pages,
     undecided = false,
     likesYou: likers = false,
-  }: { sort: Sort; pages: number; undecided?: boolean; likesYou?: boolean },
+    first,
+  }: { sort: Sort; pages: number; undecided?: boolean; likesYou?: boolean; first?: string },
 ): Promise<{ total: number; people: DiscoverPerson[] }> {
   const db = getDb();
   const where = likers
@@ -220,7 +244,11 @@ export async function listDiscover(
         resultOptions,
         undecided ? sql`${relation} = 'none'` : undefined,
       )!;
-  const order = likers ? [desc(likedViewerAt)] : orderFor[sort];
+  // `first` only moves someone who's already in the results to the front.
+  const order = [
+    ...(first ? [desc(sql`${c.userId} = ${first}`)] : []),
+    ...(likers ? [desc(likedViewerAt)] : orderFor[sort]),
+  ];
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
@@ -236,6 +264,7 @@ export async function listDiscover(
       photoId: mainPhoto,
       isDemo: c.isDemo,
       relation,
+      visiting: visitingKey(c),
     })
     .from(v)
     .innerJoin(c, sql`true`)
@@ -258,6 +287,7 @@ export async function listDiscover(
       sharedInterests: shared.get(r.userId) ?? [],
       isDemo: r.isDemo,
       relation: r.relation,
+      visiting: cityLabel(r.visiting),
     })),
   };
 }
@@ -316,6 +346,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       liked: sql<boolean>`${viewerLiked}`,
       passed: sql<boolean>`${viewerPassed}`,
       discoverable: sql<boolean>`${mutuallyVisible(viewer)}`,
+      visiting: visitingKey(c),
     })
     .from(v)
     .innerJoin(c, sql`true`)
@@ -364,6 +395,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     firstName: p.firstName,
     age: row.age,
     distance: distanceLabel(row.meters),
+    visiting: cityLabel(row.visiting),
     viewerMaxDistanceKm: row.viewerMaxDistanceKm as DistanceKm,
     isDemo: p.isDemo,
     photoIds: photoRows.map((r) => r.id),

@@ -3,11 +3,15 @@
  * both lists, so they're kept here, next to each other.
  */
 export const PREMIUM_FEATURES = [
-  { label: "Unlimited likes", detail: "No daily limit. Everyone has 250 a day for free." },
-  { label: "See who likes you", detail: "And like them back straight away." },
-  { label: "Undo a pass", detail: "Coming soon" },
-  { label: "Travel mode", detail: "Coming soon: search another city before you visit." },
-  { label: "Saved searches with alerts", detail: "Coming soon" },
+  {
+    label: "Unlimited likes",
+    detail: "No daily limit. Everyone has 250 a day for free.",
+    href: null,
+  },
+  { label: "See who likes you", detail: "And like them back straight away.", href: "/likes" },
+  { label: "Undo a pass", detail: "Changed your mind? Bring them back.", href: null },
+  { label: "Travel mode", detail: "Search another city before you visit.", href: "/travel" },
+  { label: "Saved searches with alerts", detail: "Coming soon", href: null },
 ] as const;
 
 export const ALWAYS_FREE = [

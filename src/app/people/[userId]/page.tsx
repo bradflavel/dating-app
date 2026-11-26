@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { CheckIcon, ChevronLeftIcon, MessageIcon, SparklesIcon } from "@/components/icons";
 import { LikeButtons } from "@/components/likes/like-buttons";
+import { UndoPassButton } from "@/components/likes/undo-button";
 import { SafetyMenu } from "@/components/safety/safety-menu";
 import { getVisibleProfile } from "@/discovery/data";
 import { lifestyleChips } from "@/discovery/describe";
@@ -41,6 +42,8 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
   const person = await getVisibleProfile({ id: user.id, email: user.email }, userId);
   if (!person) notFound();
 
+  const allowance = await likeAllowance(user.id);
+  const premium = allowance.remaining === null;
   const chips = lifestyleChips(person.lifestyle);
   const shared = person.sharedInterests;
   const reasons = [
@@ -49,6 +52,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
     person.matchesYourFilters.length > 0 &&
       `Matches what you're looking for: ${listOf(person.matchesYourFilters)}`,
     `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`,
+    person.visiting && `${person.firstName} is visiting ${person.visiting} in travel mode`,
     `You fit ${person.firstName}'s filters too`,
   ].filter((r): r is string => Boolean(r));
 
@@ -131,9 +135,16 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
             <MessageIcon size={18} /> Message {person.firstName}
           </Link>
         ) : person.passed ? (
-          <p className="text-body-m text-fg-muted text-center">
-            You passed on {person.firstName}. Undoing a pass comes with Premium.
-          </p>
+          premium && person.discoverable ? (
+            <UndoPassButton userId={person.userId} name={person.firstName} />
+          ) : (
+            <p className="text-body-m text-fg-muted text-center">
+              You passed on {person.firstName}.{" "}
+              <Link href="/premium" className="text-fg-brand font-semibold underline">
+                Undoing a pass comes with Premium.
+              </Link>
+            </p>
+          )
         ) : person.liked ? (
           <p className="text-body-m text-fg-muted text-center">
             You liked {person.firstName}. If they like you back, you&rsquo;ll match.
@@ -144,7 +155,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
             name={person.firstName}
             photoId={person.photoIds[0] ?? null}
             size="large"
-            likesLeft={(await likeAllowance(user.id)).remaining}
+            likesLeft={allowance.remaining}
             afterPass="/discover"
           />
         )}

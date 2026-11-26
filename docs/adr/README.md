@@ -32,3 +32,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0026](0026-realtime-signals-and-push-notifications.md)      | Real-time signals and push notifications                                             | Accepted                                                              |
 | [0027](0027-discover-views.md)                               | Discover views: list, grid and swipe                                                 | Accepted                                                              |
 | [0028](0028-premium-payments-and-entitlements.md)            | Premium: Stripe Checkout, synced subscriptions and server-side entitlements          | Accepted                                                              |
+| [0029](0029-undo-and-travel-mode.md)                         | Premium: undo a pass and travel mode                                                 | Accepted                                                              |

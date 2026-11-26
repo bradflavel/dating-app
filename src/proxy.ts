@@ -30,5 +30,6 @@ export const config = {
     "/moderation/:path*",
     "/likes/:path*",
     "/premium/:path*",
+    "/travel/:path*",
   ],
 };

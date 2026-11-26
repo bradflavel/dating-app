@@ -4,6 +4,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { HeartIcon, SparklesIcon, XIcon } from "@/components/icons";
 import { useLikeActions } from "@/components/likes/like-buttons";
 import { MatchDialog } from "@/components/likes/match-dialog";
+import { RewindButton } from "@/components/likes/undo-button";
 
 /** How far, in pixels, a card has to be dragged to count as a decision. */
 const DECIDE_AT = 110;
@@ -22,6 +23,8 @@ export function SwipeCard({
   photoId,
   isDemo,
   likesLeft,
+  visiting,
+  canUndo,
 }: {
   userId: string;
   name: string;
@@ -32,6 +35,10 @@ export function SwipeCard({
   isDemo: boolean;
   /** Null means unlimited (Premium). */
   likesLeft: number | null;
+  /** The city they're visiting in travel mode. */
+  visiting: string | null;
+  /** Premium: the undo button brings back the last pass. */
+  canUndo: boolean;
 }) {
   const { pending, error, matched, doLike, doPass, closeMatch } = useLikeActions({ userId });
   const [dx, setDx] = useState(0);
@@ -118,7 +125,10 @@ export function SwipeCard({
               {name}, {age}
               {isDemo && <span className="text-sm font-semibold opacity-80"> · Demo</span>}
             </span>
-            <span className="text-body-s opacity-90">{distance}</span>
+            <span className="text-body-s opacity-90">
+              {distance}
+              {visiting && ` · Visiting ${visiting}`}
+            </span>
             <span className="text-body-s flex gap-1.5">
               <SparklesIcon size={16} className="mt-0.5 shrink-0" />
               <span>{reason}</span>
@@ -135,7 +145,8 @@ export function SwipeCard({
         )}
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex items-center gap-6">
+        <RewindButton canUndo={canUndo} />
         <button
           type="button"
           aria-label={`Pass on ${name}`}
@@ -154,6 +165,8 @@ export function SwipeCard({
         >
           <HeartIcon size={28} />
         </button>
+        {/* Balances the undo button, so pass and like stay centred. */}
+        <span aria-hidden className="size-11" />
       </div>
       {error && (
         <p role="alert" className="text-fg-danger text-body-s text-center">

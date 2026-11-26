@@ -36,6 +36,12 @@ export class PassedError extends Error {
   }
 }
 
+export class PremiumRequiredError extends Error {
+  constructor() {
+    super("Undoing a pass comes with Premium.");
+  }
+}
+
 export class LikeLimitError extends Error {
   constructor() {
     super("You've used your likes for now. Each one comes back 24 hours after you used it.");
@@ -136,6 +142,33 @@ export async function passPerson(viewer: Viewer, targetId: string): Promise<void
     .insert(passes)
     .values({ passerId: viewer.id, passedId: targetId })
     .onConflictDoNothing();
+}
+
+/**
+ * Undoes a pass (Premium, ADR 0013, ADR 0029): the person is back in Discover, undecided,
+ * so you can like them. Only for someone you can still see, so it can't reach anyone a
+ * block, suspension or filter change has since hidden. They're never told either way.
+ */
+export async function undoPass(viewer: Viewer, targetId: string): Promise<void> {
+  if (!(await hasPremium(viewer.id))) throw new PremiumRequiredError();
+  if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
+  await getDb()
+    .delete(passes)
+    .where(and(eq(passes.passerId, viewer.id), eq(passes.passedId, targetId)));
+}
+
+/** The person you passed on most recently who's still in your Discover, if any. */
+export async function lastPassed(viewer: Viewer): Promise<string | null> {
+  const recent = await getDb()
+    .select({ id: passes.passedId })
+    .from(passes)
+    .where(eq(passes.passerId, viewer.id))
+    .orderBy(desc(passes.createdAt))
+    .limit(20);
+  for (const { id } of recent) {
+    if (await isVisibleTo(viewer, id)) return id;
+  }
+  return null;
 }
 
 export async function isMatched(a: string, b: string): Promise<boolean> {

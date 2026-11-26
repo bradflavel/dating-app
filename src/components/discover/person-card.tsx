@@ -44,7 +44,10 @@ export function PersonCard({
               </span>
             )}
           </p>
-          <p className="text-body-s text-fg-muted">{p.distance}</p>
+          <p className="text-body-s text-fg-muted">
+            {p.distance}
+            {p.visiting && ` · Visiting ${p.visiting}`}
+          </p>
           <p className="text-body-s text-fg-brand flex gap-1.5">
             <SparklesIcon size={16} className="mt-0.5 shrink-0" />
             <span>{reasonLine(p)}</span>
@@ -94,7 +97,9 @@ export function GridTile({ person: p }: { person: DiscoverPerson }) {
           {p.firstName}, {p.age}
           {p.isDemo && <span className="text-xs font-semibold opacity-80"> · Demo</span>}
         </span>
-        <span className="text-caption opacity-90">{p.distance}</span>
+        <span className="text-caption opacity-90">
+          {p.visiting ? `Visiting ${p.visiting}` : p.distance}
+        </span>
       </span>
     </Link>
   );

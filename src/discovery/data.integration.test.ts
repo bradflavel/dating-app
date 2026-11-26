@@ -244,6 +244,8 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
         "relation",
         "sharedInterests",
         "userId",
+        // A travel city's name (or null), never coordinates (ADR 0029).
+        "visiting",
       ].sort(),
     );
   });
