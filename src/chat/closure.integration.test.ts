@@ -226,11 +226,12 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
     expect((await call()).status).toBe(401);
     expect((await call("Bearer wrong-secret-of-other-len")).status).toBe(401);
     const ok = await call("Bearer a-long-random-test-secret");
-    expect(await ok.json()).toEqual({ closed: 1, reminded: 0 });
+    expect(await ok.json()).toEqual({ closed: 1, reminded: 0, premiumChecked: 0 });
     expect(await isMatched(alex.id, maya.id)).toBe(false);
     expect(await (await call("Bearer a-long-random-test-secret")).json()).toEqual({
       closed: 0,
       reminded: 0,
+      premiumChecked: 0,
     });
   });
 });

@@ -30,7 +30,8 @@ export function SwipeCard({
   reason: string;
   photoId: string | null;
   isDemo: boolean;
-  likesLeft: number;
+  /** Null means unlimited (Premium). */
+  likesLeft: number | null;
 }) {
   const { pending, error, matched, doLike, doPass, closeMatch } = useLikeActions({ userId });
   const [dx, setDx] = useState(0);
@@ -39,7 +40,7 @@ export function SwipeCard({
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const dragged = useRef(false);
-  const canLike = likesLeft > 0;
+  const canLike = likesLeft === null || likesLeft > 0;
 
   function decide(direction: "left" | "right") {
     if (pending) return;

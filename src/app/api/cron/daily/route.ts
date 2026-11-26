@@ -1,12 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { closeOverdue } from "@/chat/closure";
 import { sendReminders } from "@/chat/reminders";
+import { billingConfigured } from "@/env";
+import { refreshLapsed } from "@/premium/sync";
 
 /**
  * The daily job (vercel.json). It closes chats nobody has opened since they went overdue
- * (ADR 0025), then sends day-3 reminders (ADR 0026). Chats also close as soon as either
- * person opens their chats, so a late or missed run changes nothing but timing. It runs
- * in the morning in Sydney, so reminders don't arrive in the middle of the night.
+ * (ADR 0025), sends day-3 reminders (ADR 0026), and re-reads from Stripe any Premium
+ * subscription whose paid period has passed, in case a webhook was missed (ADR 0028).
+ * Chats also close as soon as either person opens their chats, so a late or missed run
+ * changes nothing but timing. It runs in the morning in Sydney, so reminders don't
+ * arrive in the middle of the night.
  *
  * Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. Without CRON_SECRET set, the
  * job refuses to run rather than being open to anyone.
@@ -23,5 +27,6 @@ export async function GET(request: Request) {
 
   const closed = await closeOverdue();
   const reminded = await sendReminders();
-  return Response.json({ closed, reminded });
+  const premiumChecked = billingConfigured() ? await refreshLapsed() : 0;
+  return Response.json({ closed, reminded, premiumChecked });
 }

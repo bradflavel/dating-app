@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { authEnv, resetServerEnvForTests, serverEnv } from "./env";
+import { authEnv, billingConfigured, billingEnv, resetServerEnvForTests, serverEnv } from "./env";
 
 describe("serverEnv", () => {
   const original = process.env.DATABASE_URL;
@@ -82,5 +82,34 @@ describe("authEnv", () => {
     });
     delete process.env.DATABASE_URL;
     expect(() => authEnv()).not.toThrow();
+  });
+});
+
+describe("billingEnv", () => {
+  const keys = ["STRIPE_SECRET_KEY", "STRIPE_PRICE_ID"] as const;
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  beforeEach(() => resetServerEnvForTests());
+  afterEach(() => {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+    resetServerEnvForTests();
+  });
+
+  it("only accepts Stripe test-mode keys, so real money can never be taken", () => {
+    process.env.STRIPE_PRICE_ID = "price_123";
+    process.env.STRIPE_SECRET_KEY = "sk_live_not-a-real-key";
+    expect(billingConfigured()).toBe(false);
+    expect(() => billingEnv()).toThrow(/STRIPE_SECRET_KEY/);
+    try {
+      billingEnv();
+    } catch (e) {
+      expect(String(e)).not.toContain("not-a-real-key");
+    }
+    resetServerEnvForTests();
+    process.env.STRIPE_SECRET_KEY = "sk_test_not-a-real-key";
+    expect(billingConfigured()).toBe(true);
+    expect(billingEnv().STRIPE_PRICE_ID).toBe("price_123");
   });
 });

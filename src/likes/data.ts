@@ -2,8 +2,15 @@ import "server-only";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { likes, matches, passes, photos, profiles } from "@/db/schema";
-import { isVisibleTo, type Viewer } from "@/discovery/data";
+import {
+  countLikesYou,
+  isVisibleTo,
+  listDiscover,
+  type DiscoverPerson,
+  type Viewer,
+} from "@/discovery/data";
 import { notifyMatch } from "@/notify/events";
+import { hasPremium } from "@/premium/data";
 import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "./options";
 
 /**
@@ -11,8 +18,9 @@ import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "./options";
  *
  * - You can only like or pass someone you can currently see in Discover.
  * - Free likes are limited per rolling 24 hours; each like comes back 24 hours after it
- *   was used. The count is taken under a lock on both people's profile rows, so likes
- *   sent at the same moment can't get past the limit or miss a match.
+ *   was used. Premium has no daily limit (ADR 0013, ADR 0028). The count is taken under
+ *   a lock on both people's profile rows, so likes sent at the same moment can't get
+ *   past the limit or miss a match.
  * - A like back creates a match, stored once per pair, in the same transaction.
  */
 
@@ -39,13 +47,19 @@ const pair = (x: string, y: string) => (x < y ? { userA: x, userB: y } : { userA
 
 const window = sql`now() - make_interval(hours => ${LIKE_WINDOW_HOURS})`;
 
-/** How many likes someone has left right now. */
-export async function likeAllowance(userId: string, limit = DAILY_LIKES) {
-  const [row] = await getDb()
-    .select({ used: sql<number>`count(*)::int` })
-    .from(likes)
-    .where(and(eq(likes.likerId, userId), sql`${likes.createdAt} > ${window}`));
-  return { limit, used: row.used, remaining: Math.max(0, limit - row.used) };
+/** How many likes someone has left right now: null means unlimited (Premium). */
+export async function likeAllowance(
+  userId: string,
+  limit = DAILY_LIKES,
+): Promise<{ limit: number; used: number; remaining: number | null }> {
+  const [[row], premium] = await Promise.all([
+    getDb()
+      .select({ used: sql<number>`count(*)::int` })
+      .from(likes)
+      .where(and(eq(likes.likerId, userId), sql`${likes.createdAt} > ${window}`)),
+    hasPremium(userId),
+  ]);
+  return { limit, used: row.used, remaining: premium ? null : Math.max(0, limit - row.used) };
 }
 
 export async function likePerson(
@@ -77,11 +91,14 @@ export async function likePerson(
         .where(and(eq(passes.passerId, viewer.id), eq(passes.passedId, targetId)));
       // Undoing a pass is a Premium feature (ADR 0013), so a pass can't be liked away.
       if (passed) throw new PassedError();
-      const [{ used }] = await tx
-        .select({ used: sql<number>`count(*)::int` })
-        .from(likes)
-        .where(and(eq(likes.likerId, viewer.id), sql`${likes.createdAt} > ${window}`));
-      if (used >= limit) throw new LikeLimitError();
+      // Premium has no daily limit (ADR 0013). The per-minute limit still applies.
+      if (!(await hasPremium(viewer.id, tx))) {
+        const [{ used }] = await tx
+          .select({ used: sql<number>`count(*)::int` })
+          .from(likes)
+          .where(and(eq(likes.likerId, viewer.id), sql`${likes.createdAt} > ${window}`));
+        if (used >= limit) throw new LikeLimitError();
+      }
       await tx.insert(likes).values({ likerId: viewer.id, likedId: targetId });
     }
 
@@ -147,4 +164,22 @@ export async function listMatches(userId: string) {
     .innerJoin(profiles, eq(profiles.userId, other))
     .where(or(eq(matches.userA, userId), eq(matches.userB, userId)))
     .orderBy(desc(matches.createdAt), asc(profiles.userId));
+}
+
+/**
+ * "Likes you" (ADR 0028). Everyone sees how many people are waiting for an answer; only
+ * Premium sees who they are. This is the one place that decides, so no page can show the
+ * people without Premium.
+ */
+export async function likesYou(
+  viewer: Viewer,
+  pages = 1,
+): Promise<
+  { premium: false; total: number } | { premium: true; total: number; people: DiscoverPerson[] }
+> {
+  if (!(await hasPremium(viewer.id))) {
+    return { premium: false, total: await countLikesYou(viewer) };
+  }
+  const { total, people } = await listDiscover(viewer, { sort: "newest", pages, likesYou: true });
+  return { premium: true, total, people };
 }

@@ -170,20 +170,57 @@ export type DiscoverPerson = {
   relation: Relation;
 };
 
+/** When this person liked the viewer, if they have. */
+const likedViewerAt = sql<Date | null>`(
+  select l.created_at from ${likes} l where l.liker_id = ${c.userId} and l.liked_id = ${v.userId})`;
+
+/**
+ * "Likes you" (ADR 0028): people who liked the viewer and are waiting for an answer.
+ * Only people the viewer can see, because only they can be liked back, and not anyone
+ * already liked, passed or matched.
+ */
+function likesYou(viewer: Viewer): SQL {
+  return and(
+    mutuallyVisible(viewer),
+    sql`${likedViewerAt} is not null`,
+    sql`${relation} = 'none'`,
+  )!;
+}
+
+/** How many people are waiting in "Likes you". Everyone sees this; Premium sees who. */
+export async function countLikesYou(viewer: Viewer): Promise<number> {
+  const [{ total }] = await getDb()
+    .select({ total: sql<number>`count(*)::int` })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(likesYou(viewer));
+  return total;
+}
+
 /**
  * The Discover results. `undecided` is the swipe view: only people the viewer hasn't
- * liked, passed or matched with, so each card asks for a decision.
+ * liked, passed or matched with, so each card asks for a decision. `likesYou` lists the
+ * people waiting in "Likes you" instead, most recent like first. Only likesYou() in
+ * src/likes/data.ts asks for that list, after checking Premium.
  */
 export async function listDiscover(
   viewer: Viewer,
-  { sort, pages, undecided = false }: { sort: Sort; pages: number; undecided?: boolean },
+  {
+    sort,
+    pages,
+    undecided = false,
+    likesYou: likers = false,
+  }: { sort: Sort; pages: number; undecided?: boolean; likesYou?: boolean },
 ): Promise<{ total: number; people: DiscoverPerson[] }> {
   const db = getDb();
-  const where = and(
-    mutuallyVisible(viewer),
-    resultOptions,
-    undecided ? sql`${relation} = 'none'` : undefined,
-  )!;
+  const where = likers
+    ? likesYou(viewer)
+    : and(
+        mutuallyVisible(viewer),
+        resultOptions,
+        undecided ? sql`${relation} = 'none'` : undefined,
+      )!;
+  const order = likers ? [desc(likedViewerAt)] : orderFor[sort];
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
@@ -203,7 +240,7 @@ export async function listDiscover(
     .from(v)
     .innerJoin(c, sql`true`)
     .where(where)
-    .orderBy(...orderFor[sort], asc(c.userId))
+    .orderBy(...order, asc(c.userId))
     .limit(PAGE_SIZE * pages);
 
   const shared = await sharedInterestLabels(

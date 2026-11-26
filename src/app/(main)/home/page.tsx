@@ -3,8 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { CrownIcon } from "@/components/icons";
 import { NotificationSettings } from "@/components/notify/notification-settings";
 import { isModerator } from "@/moderation/moderators";
+import { hasPremium } from "@/premium/data";
 import { vapidPublicKey } from "@/push/server";
 import { listPhotos } from "@/photos/data";
 import { getProfile, listInterests, nextOnboardingStep } from "@/profile/data";
@@ -38,10 +40,11 @@ async function Account() {
   const next = await nextOnboardingStep(user.id);
   if (next) redirect(`/onboarding/${next}`);
 
-  const [profile, catalogue, photos] = await Promise.all([
+  const [profile, catalogue, photos, premium] = await Promise.all([
     getProfile(user.id),
     listInterests(),
     listPhotos(user.id),
+    hasPremium(user.id),
   ]);
   if (!profile) redirect("/onboarding/about");
   const labels = new Map(catalogue.map((i) => [i.id, i.label]));
@@ -105,6 +108,25 @@ async function Account() {
           ))}
         </ul>
       </nav>
+      <Link
+        href="/premium"
+        className="bg-premium-subtle flex items-center gap-4 rounded-xl px-5 py-4"
+      >
+        <CrownIcon size={24} className="text-fg-premium shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="text-fg block text-base font-semibold">
+            {premium ? "You have Premium" : "Premium"}
+          </span>
+          <span className="text-body-s text-fg-muted">
+            {premium
+              ? "Manage your subscription"
+              : "Unlimited likes and see who likes you. Every filter stays free."}
+          </span>
+        </span>
+        <span aria-hidden className="text-fg-subtle text-xl leading-none">
+          ›
+        </span>
+      </Link>
       <section aria-labelledby="notify-heading" className="flex flex-col gap-2">
         <h2 id="notify-heading" className="text-label-s text-fg-muted font-semibold">
           Notifications
