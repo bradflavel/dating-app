@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { premiumSubscriptions } from "@/db/schema";
-import { billingConfigured, billingEnv } from "@/env";
+import { billingConfigured, billingEnv, billingProblems } from "@/env";
 import { grantsPremium, PREMIUM_STATUSES } from "./status";
 import { billingApi } from "./stripe";
 
@@ -50,7 +50,14 @@ let cachedPrice: { id: string; at: number; value: PremiumPrice } | undefined;
  * will charge. Null if payments aren't set up here or Stripe can't be reached.
  */
 export async function premiumPrice(): Promise<PremiumPrice | null> {
-  if (!billingConfigured()) return null;
+  if (!billingConfigured()) {
+    const problems = billingProblems();
+    // Silent when nothing is set at all (local development); loud when it's set but wrong.
+    if (process.env.STRIPE_SECRET_KEY || process.env.STRIPE_PRICE_ID) {
+      console.error(`Payments are switched off: ${problems.join("; ")}`);
+    }
+    return null;
+  }
   const id = billingEnv().STRIPE_PRICE_ID;
   if (cachedPrice?.id === id && Date.now() - cachedPrice.at < 10 * 60_000) return cachedPrice.value;
   try {
@@ -65,7 +72,12 @@ export async function premiumPrice(): Promise<PremiumPrice | null> {
     };
     cachedPrice = { id, at: Date.now(), value };
     return value;
-  } catch {
+  } catch (error) {
+    // Stripe's messages never include the full key, so they're safe to log.
+    const e = error as { type?: string; code?: string; message?: string };
+    console.error(
+      `Couldn't read the Premium price from Stripe: ${e.type ?? ""} ${e.code ?? ""} ${e.message ?? String(error)}`,
+    );
     return null;
   }
 }

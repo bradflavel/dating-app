@@ -75,6 +75,15 @@ export function billingConfigured(): boolean {
   return billingEnvSchema.safeParse(process.env).success;
 }
 
+/**
+ * What's wrong with the payment settings, for the logs: variable names and the rule each
+ * breaks, never their values.
+ */
+export function billingProblems(): string[] {
+  const result = billingEnvSchema.safeParse(process.env);
+  return result.success ? [] : result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+}
+
 /** The webhook signing secret, read fresh each time (it's only needed per request). */
 export function webhookSecret(): string {
   return parse(webhookEnvSchema, "webhook").STRIPE_WEBHOOK_SECRET;
