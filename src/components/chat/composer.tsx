@@ -57,6 +57,12 @@ export function Composer({
 
   return (
     <div className="bg-canvas border-border flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {isOpener && suggestions.length === 0 && text.length === 0 && (
+        <p className="text-caption text-fg-subtle">
+          You&rsquo;ve used all the ideas recently. Write something of your own about {name}&rsquo;s
+          profile.
+        </p>
+      )}
       {isOpener && suggestions.length > 0 && text.length === 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-caption text-fg-subtle">

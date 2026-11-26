@@ -4,7 +4,13 @@ import { refresh } from "next/cache";
 import { requireUser } from "@/auth/session";
 import { isDemoTester } from "@/discovery/testers";
 import { consumeRateLimit } from "@/rate-limit";
-import { ageDemoChats, createDemoProfiles, DemoSeedError, removeDemoProfiles } from "./seed";
+import {
+  ageDemoChats,
+  createDemoProfiles,
+  DemoSeedError,
+  makeDemosLikeTester,
+  removeDemoProfiles,
+} from "./seed";
 
 /** Demo tools are only for listed testers; to anyone else they don't exist. */
 async function requireTester() {
@@ -52,6 +58,24 @@ export async function ageChats(): Promise<DemoResult> {
         moved === 0
           ? "You have no demo chats with messages yet."
           : `Moved your demo chats 3 days into the past.`,
+    };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Has more undecided demo profiles like you, so Swipe and List can produce matches. */
+export async function moreDemoLikes(): Promise<DemoResult> {
+  try {
+    const user = await requireTester();
+    const added = await makeDemosLikeTester({ id: user.id, email: user.email });
+    refresh();
+    return {
+      message:
+        added === 0
+          ? "No more demo people to add likes from. Create a new batch first."
+          : `${added} more demo ${added === 1 ? "person likes" : "people like"} you now.`,
     };
   } catch (error) {
     if (error instanceof DemoSeedError) return { error: error.message };

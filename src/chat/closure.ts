@@ -202,7 +202,10 @@ export async function closeOverdue(userId?: string): Promise<number> {
 }
 
 /** Chats with at least one message: the ones that count towards the cap. */
-export async function countActiveChats(tx: Tx, userId: string): Promise<number> {
+export async function countActiveChats(
+  tx: Tx | ReturnType<typeof getDb>,
+  userId: string,
+): Promise<number> {
   const [{ count }] = await tx
     .select({ count: sql<number>`count(*)::int` })
     .from(matches)

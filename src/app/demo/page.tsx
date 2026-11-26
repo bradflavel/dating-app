@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon } from "@/components/icons";
-import { DEMO_BATCH, MAX_DEMO_PROFILES, countDemoProfiles } from "@/demo/seed";
+import { DEMO_BATCH, MAX_DEMO_PROFILES, countDemoProfiles, demoMatchesWaiting } from "@/demo/seed";
 import { isDemoTester } from "@/discovery/testers";
 import { DemoControls } from "./demo-controls";
 
@@ -29,7 +29,10 @@ export default function DemoPage() {
 async function Demo() {
   const user = await requireUser();
   if (!isDemoTester(user.email)) notFound();
-  const count = await countDemoProfiles();
+  const [count, waiting] = await Promise.all([
+    countDemoProfiles(),
+    demoMatchesWaiting({ id: user.id, email: user.email }),
+  ]);
   return (
     <>
       <div className="text-body-m text-fg-muted flex flex-col gap-3">
@@ -47,6 +50,12 @@ async function Demo() {
       </div>
       <p className="text-body-m text-fg font-semibold">
         {count} of at most {MAX_DEMO_PROFILES} demo profiles exist.
+      </p>
+      <p className="text-body-s text-fg-muted bg-subtle rounded-xl p-4">
+        {waiting.undecided} demo people are still waiting for your decision in Swipe, and{" "}
+        <span className="text-fg font-semibold">{waiting.likeYou} of them already like you</span>,
+        so liking them makes a match. People you&rsquo;ve already liked, passed or matched with
+        don&rsquo;t count.
       </p>
       <DemoControls canCreate={count + DEMO_BATCH <= MAX_DEMO_PROFILES} canRemove={count > 0} />
     </>

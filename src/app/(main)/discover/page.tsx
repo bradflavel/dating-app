@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { HeartIcon, SlidersIcon, SparklesIcon } from "@/components/icons";
+import { SwipeCard } from "@/components/discover/swipe-card";
+import { ViewSwitch } from "@/components/discover/view-switch";
 import { LikeButtons } from "@/components/likes/like-buttons";
 import { getFilters, listDiscover, touchActivity, type DiscoverPerson } from "@/discovery/data";
 import { SORTS } from "@/discovery/options";
@@ -57,9 +59,12 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   await touchActivity(user.id);
 
   const viewer = { id: user.id, email: user.email };
-  const [filters, { total, people }, moreFilters, allowance] = await Promise.all([
-    getFilters(user.id),
-    listDiscover(viewer, { sort, pages: page }),
+  const filters = await getFilters(user.id);
+  const view = filters?.view ?? "list";
+  // Swipe shows one undecided person at a time, so it only needs the first.
+  const swipe = view === "swipe";
+  const [{ total, people }, moreFilters, allowance] = await Promise.all([
+    listDiscover(viewer, { sort, pages: swipe ? 1 : page, undecided: swipe }),
     countFilterSettings(user.id),
     likeAllowance(user.id),
   ]);
@@ -84,24 +89,59 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         </Link>
       </div>
 
+      <div className="px-2">
+        <ViewSwitch view={view} />
+      </div>
       <div className="flex items-center justify-between gap-2 px-2">
-        <p className="text-body-s text-fg-muted" aria-live="polite">
-          {total} {total === 1 ? "person" : "people"}
+        <p
+          className="text-body-s text-fg-muted flex min-w-0 items-center gap-1.5 whitespace-nowrap"
+          aria-live="polite"
+        >
+          <span>{swipe ? `${total} to go` : `${total} ${total === 1 ? "person" : "people"}`}</span>
+          <span aria-hidden>·</span>
+          <span
+            className={`flex items-center gap-1 ${allowance.remaining > 0 ? "text-fg-brand" : "text-fg-danger"}`}
+            title={`Each like comes back ${LIKE_WINDOW_HOURS} hours after you use it.`}
+          >
+            <HeartIcon size={14} />
+            {allowance.remaining} likes left
+          </span>
         </p>
         <SortSelect value={sort} options={SORTS} />
       </div>
-      <p
-        className={`text-body-s flex items-center gap-1.5 px-2 ${allowance.remaining > 0 ? "text-fg-brand" : "text-fg-danger"}`}
-        title={`Each like comes back ${LIKE_WINDOW_HOURS} hours after you use it.`}
-      >
-        <HeartIcon size={16} />
-        {allowance.remaining > 0
-          ? `${allowance.remaining} likes left`
-          : `No likes left right now. Each one comes back ${LIKE_WINDOW_HOURS} hours after you used it.`}
-      </p>
+      {allowance.remaining === 0 && (
+        <p className="text-body-s text-fg-danger px-2">
+          Each like comes back {LIKE_WINDOW_HOURS} hours after you used it.
+        </p>
+      )}
 
       {people.length === 0 ? (
-        <Empty tester={isDemoTester(user.email)} />
+        swipe ? (
+          <SwipeDone />
+        ) : (
+          <Empty tester={isDemoTester(user.email)} />
+        )
+      ) : swipe ? (
+        // Keyed by person, so each new card starts fresh in the middle.
+        <SwipeCard
+          key={people[0].userId}
+          userId={people[0].userId}
+          name={people[0].firstName}
+          age={people[0].age}
+          distance={people[0].distance}
+          reason={reasonLine(people[0])}
+          photoId={people[0].photoId}
+          isDemo={people[0].isDemo}
+          likesLeft={allowance.remaining}
+        />
+      ) : view === "grid" ? (
+        <ul className="grid grid-cols-2 gap-3">
+          {people.map((p) => (
+            <li key={p.userId}>
+              <GridTile person={p} />
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="flex flex-col gap-3">
           {people.map((p) => (
@@ -112,7 +152,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         </ul>
       )}
 
-      {people.length < total && (
+      {!swipe && people.length < total && (
         <Link
           href={`/discover?sort=${sort}&page=${page + 1}`}
           scroll={false}
@@ -192,8 +232,47 @@ function PersonCard({ person: p, likesLeft }: { person: DiscoverPerson; likesLef
   );
 }
 
+/** Photo-first browsing: tap someone to see their profile and decide there. */
+function GridTile({ person: p }: { person: DiscoverPerson }) {
+  return (
+    <Link
+      href={`/people/${p.userId}`}
+      className="bg-muted relative block aspect-3/4 overflow-hidden rounded-xl"
+    >
+      {p.photoId && (
+        // Served by the authenticated /photos route, so not next/image (ADR 0019).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/photos/${p.photoId}/thumb`}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover"
+        />
+      )}
+      {p.relation !== "none" && (
+        <span className="absolute top-2 right-2">
+          <RelationBadge relation={p.relation} small />
+        </span>
+      )}
+      <span className="absolute inset-x-0 bottom-0 flex flex-col bg-linear-to-t from-black/70 to-transparent px-3 pt-8 pb-2.5 text-white">
+        <span className="text-body-m font-semibold">
+          {p.firstName}, {p.age}
+          {p.isDemo && <span className="text-xs font-semibold opacity-80"> · Demo</span>}
+        </span>
+        <span className="text-caption opacity-90">{p.distance}</span>
+      </span>
+    </Link>
+  );
+}
+
 /** How a card shows someone you've already acted on (ADR 0022). */
-function RelationBadge({ relation }: { relation: "liked" | "matched" | "passed" }) {
+function RelationBadge({
+  relation,
+  small = false,
+}: {
+  relation: "liked" | "matched" | "passed";
+  small?: boolean;
+}) {
   const styles = {
     matched: "bg-brand text-on-brand",
     liked: "bg-brand-subtle text-fg-brand",
@@ -202,9 +281,9 @@ function RelationBadge({ relation }: { relation: "liked" | "matched" | "passed" 
   const label = { matched: "Matched", liked: "Liked", passed: "Passed" }[relation];
   return (
     <span
-      className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold ${styles}`}
+      className={`flex items-center gap-1.5 rounded-full font-semibold ${small ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm"} ${styles}`}
     >
-      {relation !== "passed" && <HeartIcon size={16} />}
+      {relation !== "passed" && <HeartIcon size={small ? 12 : 16} />}
       {label}
     </span>
   );
@@ -226,6 +305,21 @@ function Empty({ tester }: { tester: boolean }) {
           Create demo profiles
         </Link>
       )}
+    </div>
+  );
+}
+
+function SwipeDone() {
+  return (
+    <div className="bg-subtle flex flex-col gap-3 rounded-xl p-5">
+      <p className="text-body-m text-fg font-semibold">You&rsquo;ve seen everyone for now</p>
+      <p className="text-body-s text-fg-muted">
+        Swipe only shows people you haven&rsquo;t decided on yet. Switch to List or Grid to see
+        people you&rsquo;ve liked or matched with, or widen your filters to meet new people.
+      </p>
+      <Link href="/filters" className="text-fg-brand text-body-m font-semibold">
+        Change filters
+      </Link>
     </div>
   );
 }

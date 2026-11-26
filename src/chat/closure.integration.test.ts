@@ -201,10 +201,13 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
     }
     const last = others[MAX_ACTIVE_CHATS];
     const opener = "Hi there! What's been the highlight of your week so far?";
+    // The chat page knows before anyone types, so it can say so instead of a message box.
+    expect((await openConversation(alex, last.id))?.atChatLimit).toBe(true);
     await expect(sendMessage(alex, last.id, opener)).rejects.toThrow(/Close one politely/);
     // Replying in an existing chat is always fine, and closing one makes room.
     await sendMessage(alex, others[0].id, "Hello!");
     await closePolitely(alex.id, others[1].id, 0);
+    expect((await openConversation(alex, last.id))?.atChatLimit).toBe(false);
     await sendMessage(alex, last.id, opener);
   });
 

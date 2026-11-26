@@ -6,5 +6,8 @@ export const DAILY_LIKES = 250;
 /** Each like comes back this long after it was used. */
 export const LIKE_WINDOW_HOURS = 24;
 
-/** Anti-abuse limit for everyone, Premium included: likes and passes per minute. */
-export const ACTIONS_PER_MINUTE = 30;
+/**
+ * Anti-abuse limit for everyone, Premium included: likes and passes per minute. High enough
+ * for fast swiping (one a second), low enough to stop a script.
+ */
+export const ACTIONS_PER_MINUTE = 60;

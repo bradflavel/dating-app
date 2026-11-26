@@ -30,3 +30,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0024](0024-blocking-reporting-and-moderation.md)            | Blocking, unmatching, reporting and moderation                                       | Accepted                                                              |
 | [0025](0025-closing-chats-instead-of-ghosting.md)            | Closing chats instead of ghosting: how it works                                      | Accepted                                                              |
 | [0026](0026-realtime-signals-and-push-notifications.md)      | Real-time signals and push notifications                                             | Accepted                                                              |
+| [0027](0027-discover-views.md)                               | Discover views: list, grid and swipe                                                 | Accepted                                                              |

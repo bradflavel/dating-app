@@ -28,7 +28,13 @@ import { gendersFor, personalityType, type ShowMe } from "@/profile/options";
 import { distanceLabel } from "./distance";
 import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
 import { matchesFilter, meetsDealbreakers, preferencesMatched } from "./filter-sql";
-import { INACTIVE_AFTER_DAYS, PAGE_SIZE, type DistanceKm, type Sort } from "./options";
+import {
+  INACTIVE_AFTER_DAYS,
+  PAGE_SIZE,
+  type DiscoverView,
+  type DistanceKm,
+  type Sort,
+} from "./options";
 import { blockedBetween, suspended } from "@/safety/sql";
 import { isDemoTester } from "./testers";
 
@@ -164,12 +170,20 @@ export type DiscoverPerson = {
   relation: Relation;
 };
 
+/**
+ * The Discover results. `undecided` is the swipe view: only people the viewer hasn't
+ * liked, passed or matched with, so each card asks for a decision.
+ */
 export async function listDiscover(
   viewer: Viewer,
-  { sort, pages }: { sort: Sort; pages: number },
+  { sort, pages, undecided = false }: { sort: Sort; pages: number; undecided?: boolean },
 ): Promise<{ total: number; people: DiscoverPerson[] }> {
   const db = getDb();
-  const where = and(mutuallyVisible(viewer), resultOptions)!;
+  const where = and(
+    mutuallyVisible(viewer),
+    resultOptions,
+    undecided ? sql`${relation} = 'none'` : undefined,
+  )!;
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
@@ -348,6 +362,7 @@ export async function getFilters(userId: string) {
       maxDistanceKm: profiles.maxDistanceKm,
       hideLiked: profiles.hideLikedInDiscover,
       showPassed: profiles.showPassedInDiscover,
+      view: profiles.discoverView,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));
@@ -387,4 +402,9 @@ export async function touchActivity(userId: string): Promise<void> {
     .where(
       and(eq(profiles.userId, userId), sql`${profiles.lastActiveAt} < now() - interval '1 hour'`),
     );
+}
+
+/** Remembers how someone likes to see Discover. */
+export async function setDiscoverView(userId: string, view: DiscoverView): Promise<void> {
+  await getDb().update(profiles).set({ discoverView: view }).where(eq(profiles.userId, userId));
 }

@@ -6,9 +6,11 @@ import { getDb, resetDbForTests } from "@/db/client";
 import { likes, matches, photos, profiles, users } from "@/db/schema";
 import {
   canSeeProfile,
+  getFilters,
   getVisibleProfile,
   listDiscover,
   saveFilters,
+  setDiscoverView,
   type Viewer,
 } from "@/discovery/data";
 import { resetServerEnvForTests } from "@/env";
@@ -171,6 +173,34 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
 
     // A pass is private: the other person still sees you.
     expect(await listed(passed)).toContain(alex.id);
+  });
+
+  it("shows the swipe view only people still to decide on, whatever the list settings", async () => {
+    const alex = await person("man");
+    const [liked, passed, matched, untouched] = await Promise.all([
+      person("woman"),
+      person("woman"),
+      person("woman"),
+      person("woman"),
+    ]);
+    await likePerson(alex, liked.id);
+    await passPerson(alex, passed.id);
+    await likePerson(matched, alex.id);
+    await likePerson(alex, matched.id);
+    // Even with "show passed" on, a passed person isn't offered again to swipe on.
+    const base = { showMe: "women", ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
+    await saveFilters(alex.id, { ...base, showPassed: true });
+
+    const swipe = await listDiscover(alex, { sort: "common", pages: 1, undecided: true });
+    expect(swipe.total).toBe(1);
+    expect(swipe.people.map((p) => p.userId)).toEqual([untouched.id]);
+  });
+
+  it("remembers each person's Discover view", async () => {
+    const alex = await person("man");
+    expect((await getFilters(alex.id))?.view).toBe("list");
+    await setDiscoverView(alex.id, "swipe");
+    expect((await getFilters(alex.id))?.view).toBe("swipe");
   });
 
   it("won't let a pass be liked away, because undoing a pass is a Premium feature", async () => {

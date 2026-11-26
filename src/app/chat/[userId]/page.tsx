@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { latestClosure } from "@/chat/closure";
 import { openConversation } from "@/chat/data";
-import { CHAT_REFRESH_SECONDS } from "@/chat/options";
+import { CHAT_REFRESH_SECONDS, MAX_ACTIVE_CHATS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
 import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
@@ -13,7 +13,7 @@ import { liveChannel } from "@/realtime/server";
 import { ScrollToLatest } from "@/components/chat/scroll-to-latest";
 import { TurnBanner } from "@/components/chat/turn-banner";
 import { SafetyMenu } from "@/components/safety/safety-menu";
-import { ChevronLeftIcon } from "@/components/icons";
+import { ChevronLeftIcon, MessageIcon } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Chat" };
 
@@ -117,12 +117,16 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
               />
             </div>
           )}
-          <Composer
-            otherId={other.userId}
-            name={other.firstName}
-            isOpener={messages.length === 0}
-            suggestions={suggestions}
-          />
+          {convo.atChatLimit ? (
+            <ChatLimit />
+          ) : (
+            <Composer
+              otherId={other.userId}
+              name={other.firstName}
+              isOpener={messages.length === 0}
+              suggestions={suggestions}
+            />
+          )}
         </>
       }
     >
@@ -130,12 +134,27 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
         className="flex min-h-full flex-col gap-2 px-4 py-4"
         aria-label={`Messages with ${other.firstName}`}
       >
-        {messages.length === 0 && (
-          <li className="text-body-s text-fg-muted my-auto px-6 text-center">
-            You and {other.firstName} matched. Say something about their profile: openers need at
-            least 20 characters, so they&rsquo;re never just &ldquo;hey&rdquo;.
-          </li>
-        )}
+        {messages.length === 0 &&
+          (convo.atChatLimit ? (
+            <li className="my-auto flex flex-col items-center gap-3 px-6 text-center">
+              <span className="bg-premium-subtle text-fg-premium flex size-14 items-center justify-center rounded-full">
+                <MessageIcon size={26} />
+              </span>
+              <p className="text-heading-s text-fg font-semibold">
+                You have {MAX_ACTIVE_CHATS} chats going
+              </p>
+              <p className="text-body-m text-fg-muted">
+                That&rsquo;s the most at once, so every chat gets real attention. To start one with{" "}
+                {other.firstName}, close one of your others politely first. Your match with{" "}
+                {other.firstName} stays here until then.
+              </p>
+            </li>
+          ) : (
+            <li className="text-body-s text-fg-muted my-auto px-6 text-center">
+              You and {other.firstName} matched. Say something about their profile: openers need at
+              least 20 characters, so they&rsquo;re never just &ldquo;hey&rdquo;.
+            </li>
+          ))}
         {timeline.map((item) =>
           item.kind === "busy" ? (
             <li
@@ -175,6 +194,20 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
  * closing is meant to be seen. Otherwise (unmatched, blocked, never matched) it says the
  * same thing every time, so it doesn't reveal which.
  */
+/** In place of the message box when starting another chat would go over the limit. */
+function ChatLimit() {
+  return (
+    <div className="border-border bg-canvas border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <Link
+        href="/chats"
+        className="bg-brand text-on-brand block rounded-full px-6 py-3.5 text-center text-base font-semibold"
+      >
+        Choose a chat to close
+      </Link>
+    </div>
+  );
+}
+
 function ChatUnavailable({ closure }: { closure: Awaited<ReturnType<typeof latestClosure>> }) {
   const name = closure?.firstName;
   return (
