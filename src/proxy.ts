@@ -28,5 +28,7 @@ export const config = {
     "/report/:path*",
     "/safety/:path*",
     "/moderation/:path*",
+    "/likes/:path*",
+    "/premium/:path*",
   ],
 };

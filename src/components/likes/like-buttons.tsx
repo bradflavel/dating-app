@@ -62,7 +62,8 @@ export function LikeButtons({
   name: string;
   photoId: string | null;
   size?: "card" | "large";
-  likesLeft: number;
+  /** Null means unlimited (Premium). */
+  likesLeft: number | null;
   /** Where to go after passing (profile pages go back to Discover). */
   afterPass?: string;
 }) {
@@ -89,7 +90,7 @@ export function LikeButtons({
         <button
           type="button"
           aria-label={`Like ${name}`}
-          disabled={pending || likesLeft <= 0}
+          disabled={pending || likesLeft === 0}
           onClick={doLike}
           className={`${button} bg-brand text-on-brand`}
         >
