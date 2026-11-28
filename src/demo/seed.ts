@@ -2,6 +2,7 @@ import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, like, sql, type AnyColumn } from "drizzle-orm";
 import sharp from "sharp";
+import { hasPremium } from "@/premium/data";
 import { getDb } from "@/db/client";
 import {
   busyExtensions,
@@ -145,12 +146,17 @@ async function testerProfile(userId: string): Promise<Tester | null> {
       interestedIn: profiles.interestedIn,
       birthdate: profiles.birthdate,
       location: profiles.location,
+      travelLocation: profiles.travelLocation,
       done: profiles.onboardingCompletedAt,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));
   if (!row?.done || !row.location) return null;
-  return { ...row, location: row.location };
+  // While travelling (ADR 0029), demo people are made around the travel city, where the
+  // tester is searching.
+  const travelling = row.travelLocation && (await hasPremium(userId));
+  const { travelLocation, ...rest } = row;
+  return { ...rest, location: travelling && travelLocation ? travelLocation : row.location };
 }
 
 export async function countDemoProfiles(): Promise<number> {

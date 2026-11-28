@@ -3,7 +3,16 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
-import { LikeLimitError, likePerson, NotAvailableError, PassedError, passPerson } from "./data";
+import {
+  lastPassed,
+  LikeLimitError,
+  likePerson,
+  NotAvailableError,
+  PassedError,
+  passPerson,
+  PremiumRequiredError,
+  undoPass,
+} from "./data";
 import { ACTIONS_PER_MINUTE } from "./options";
 
 /**
@@ -56,6 +65,44 @@ export async function pass(targetId: string): Promise<LikeResult> {
     return {};
   } catch (error) {
     if (error instanceof NotAvailableError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Undoes a pass on this person (Premium). */
+export async function undo(targetId: string): Promise<LikeResult> {
+  const user = await requireUser();
+  if (!target.safeParse(targetId).success)
+    return { error: "This person isn't available any more." };
+  const slow = await checked(user.id);
+  if (slow) return { error: slow };
+  try {
+    await undoPass({ id: user.id, email: user.email }, targetId);
+    refresh();
+    return {};
+  } catch (error) {
+    if (error instanceof PremiumRequiredError || error instanceof NotAvailableError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
+/** Swipe's "Undo": brings back the last person passed on. Returns who, to show them next. */
+export async function rewind(): Promise<LikeResult & { userId?: string }> {
+  const user = await requireUser();
+  const slow = await checked(user.id);
+  if (slow) return { error: slow };
+  const viewer = { id: user.id, email: user.email };
+  const last = await lastPassed(viewer);
+  if (!last) return { error: "There's nobody to bring back." };
+  try {
+    await undoPass(viewer, last);
+    return { userId: last };
+  } catch (error) {
+    if (error instanceof PremiumRequiredError || error instanceof NotAvailableError) {
+      return { error: error.message };
+    }
     throw error;
   }
 }

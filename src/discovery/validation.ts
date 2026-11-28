@@ -41,4 +41,6 @@ export const MAX_PAGES = 10;
 export const discoverParamsSchema = z.object({
   sort: z.enum(SORT_VALUES).catch(DEFAULT_SORT),
   page: z.coerce.number().int().min(1).max(MAX_PAGES).catch(1),
+  /** Swipe: show this person first (after undoing a pass on them). */
+  first: z.string().min(1).max(100).optional().catch(undefined),
 });

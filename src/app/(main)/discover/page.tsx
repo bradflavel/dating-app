@@ -3,9 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { HeartIcon, SlidersIcon } from "@/components/icons";
+import { HeartIcon, PlaneIcon, SlidersIcon } from "@/components/icons";
 import { SwipeCard } from "@/components/discover/swipe-card";
 import { ViewSwitch } from "@/components/discover/view-switch";
+import { RewindButton } from "@/components/likes/undo-button";
 import { GridTile, PersonCard, reasonLine } from "@/components/discover/person-card";
 import { getFilters, listDiscover, touchActivity } from "@/discovery/data";
 import { SORTS } from "@/discovery/options";
@@ -14,6 +15,7 @@ import { isDemoTester } from "@/discovery/testers";
 import { discoverParamsSchema } from "@/discovery/validation";
 import { likeAllowance } from "@/likes/data";
 import { LIKE_WINDOW_HOURS } from "@/likes/options";
+import { getTravel } from "@/premium/travel";
 import { onboardingStatus } from "@/profile/guard";
 import { SHOW_ME, showMeFor } from "@/profile/options";
 import { consumeRateLimit } from "@/rate-limit";
@@ -45,7 +47,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   const next = await onboardingStatus(user.id);
   if (next) redirect(`/onboarding/${next}`);
 
-  const { sort, page } = discoverParamsSchema.parse(await searchParams);
+  const { sort, page, first } = discoverParamsSchema.parse(await searchParams);
   const limit = await consumeRateLimit(`discover:${user.id}`, SEARCHES_PER_HOUR, 3600);
   if (!limit.allowed) {
     const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
@@ -63,16 +65,27 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   const view = filters?.view ?? "list";
   // Swipe shows one undecided person at a time, so it only needs the first.
   const swipe = view === "swipe";
-  const [{ total, people }, moreFilters, allowance] = await Promise.all([
-    listDiscover(viewer, { sort, pages: swipe ? 1 : page, undecided: swipe }),
+  const [{ total, people }, moreFilters, allowance, travel] = await Promise.all([
+    listDiscover(viewer, { sort, pages: swipe ? 1 : page, undecided: swipe, first }),
     countFilterSettings(user.id),
     likeAllowance(user.id),
+    getTravel(user.id),
   ]);
+  const premium = allowance.remaining === null;
   const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
   return (
     <>
       <div className="flex items-center gap-2 overflow-x-auto px-2 pb-1">
+        {travel.active && travel.city && (
+          <Link
+            href="/travel"
+            className="bg-premium-subtle text-fg-premium flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
+          >
+            <PlaneIcon size={16} />
+            {travel.city.label}
+          </Link>
+        )}
         <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
         <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
         {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
@@ -127,9 +140,12 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
 
       {people.length === 0 ? (
         swipe ? (
-          <SwipeDone />
+          <SwipeDone canUndo={premium} />
         ) : (
-          <Empty tester={isDemoTester(user.email)} />
+          <Empty
+            tester={isDemoTester(user.email)}
+            travellingTo={travel.active ? (travel.city?.label ?? null) : null}
+          />
         )
       ) : swipe ? (
         // Keyed by person, so each new card starts fresh in the middle.
@@ -143,6 +159,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
           photoId={people[0].photoId}
           isDemo={people[0].isDemo}
           likesLeft={allowance.remaining}
+          visiting={people[0].visiting}
+          canUndo={premium}
         />
       ) : view === "grid" ? (
         <ul className="grid grid-cols-2 gap-3">
@@ -186,10 +204,12 @@ function FilterChip({ children }: { children: string }) {
   );
 }
 
-function Empty({ tester }: { tester: boolean }) {
+function Empty({ tester, travellingTo }: { tester: boolean; travellingTo: string | null }) {
   return (
     <div className="bg-subtle flex flex-col gap-3 rounded-xl p-5">
-      <p className="text-body-m text-fg font-semibold">Nobody fits right now</p>
+      <p className="text-body-m text-fg font-semibold">
+        {travellingTo ? `Nobody near ${travellingTo} fits right now` : "Nobody fits right now"}
+      </p>
       <p className="text-body-s text-fg-muted">
         Discover only shows people who fit your filters and whose filters you fit too. Widening your
         distance or age range usually helps.
@@ -197,6 +217,11 @@ function Empty({ tester }: { tester: boolean }) {
       <Link href="/filters" className="text-fg-brand text-body-m font-semibold">
         Change filters
       </Link>
+      {travellingTo && (
+        <Link href="/travel" className="text-fg-brand text-body-m font-semibold">
+          Change city or go home
+        </Link>
+      )}
       {tester && (
         <Link href="/demo" className="text-fg-brand text-body-m font-semibold">
           Create demo profiles
@@ -206,9 +231,12 @@ function Empty({ tester }: { tester: boolean }) {
   );
 }
 
-function SwipeDone() {
+function SwipeDone({ canUndo }: { canUndo: boolean }) {
   return (
     <div className="bg-subtle flex flex-col gap-3 rounded-xl p-5">
+      <div className="flex justify-end">
+        <RewindButton canUndo={canUndo} />
+      </div>
       <p className="text-body-m text-fg font-semibold">You&rsquo;ve seen everyone for now</p>
       <p className="text-body-s text-fg-muted">
         Swipe only shows people you haven&rsquo;t decided on yet. Switch to List or Grid to see

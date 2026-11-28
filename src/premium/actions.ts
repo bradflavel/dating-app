@@ -1,5 +1,7 @@
 "use server";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { billingConfigured, billingEnv } from "@/env";
 import { consumeRateLimit } from "@/rate-limit";
@@ -7,9 +9,10 @@ import { getSubscription } from "./data";
 import { appOrigin } from "./origin";
 import { billingApi } from "./stripe";
 import { billingEnvironment } from "./sync";
+import { startTravel, stopTravel, TravelError } from "./travel";
 
 /**
- * Starting and managing Premium (ADR 0028). Both send the person to a page Stripe hosts,
+ * Starting and managing Premium (ADR 0028), and travel mode (ADR 0029). Both send the person to a page Stripe hosts,
  * so card details never touch this app. Nothing here grants Premium: that only happens
  * when the app reads the finished subscription back from Stripe.
  */
@@ -68,4 +71,26 @@ export async function manageSubscription(): Promise<BillingResult> {
     return unavailable;
   }
   redirect(url);
+}
+
+const cityKey = z.string().min(1).max(50);
+
+export async function chooseTravelCity(key: string): Promise<BillingResult> {
+  const user = await requireUser();
+  if (!cityKey.safeParse(key).success) return { error: "Choose a city from the list." };
+  try {
+    await startTravel(user.id, key);
+  } catch (error) {
+    if (error instanceof TravelError) return { error: error.message };
+    throw error;
+  }
+  refresh();
+  return {};
+}
+
+export async function endTravel(): Promise<BillingResult> {
+  const user = await requireUser();
+  await stopTravel(user.id);
+  refresh();
+  return {};
 }

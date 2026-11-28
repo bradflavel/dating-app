@@ -98,7 +98,13 @@ async function Premium({ searchParams }: { searchParams: PageProps<"/premium">["
             <li key={f.label} className="flex gap-3">
               <CrownIcon size={18} className="text-premium mt-0.5 shrink-0" />
               <span>
-                <span className="text-body-m text-fg block font-semibold">{f.label}</span>
+                {active && f.href ? (
+                  <Link href={f.href} className="text-body-m text-fg-brand block font-semibold">
+                    {f.label} ›
+                  </Link>
+                ) : (
+                  <span className="text-body-m text-fg block font-semibold">{f.label}</span>
+                )}
                 <span className="text-body-s text-fg-muted">{f.detail}</span>
               </span>
             </li>

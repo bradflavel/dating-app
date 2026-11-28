@@ -81,6 +81,12 @@ export const profiles = pgTable(
     // Step 4: location (coarse, ADR 0018)
     location: geometry({ type: "point", mode: "xy", srid: 4326 }),
     locationUpdatedAt: timestamp({ withTimezone: true }),
+    /**
+     * Travel mode (Premium, ADR 0029): a city from src/premium/cities.ts and its centre.
+     * Used instead of `location` while the person has Premium; ignored once it lapses.
+     */
+    travelCity: text(),
+    travelLocation: geometry({ type: "point", mode: "xy", srid: 4326 }),
     // Progress
     lifestyleCompletedAt: timestamp({ withTimezone: true }),
     onboardingCompletedAt: timestamp({ withTimezone: true }),
@@ -102,6 +108,10 @@ export const profiles = pgTable(
   },
   (t) => [
     index().using("gist", t.location),
+    check(
+      "profiles_travel_both_or_neither",
+      sql`(${t.travelCity} is null) = (${t.travelLocation} is null)`,
+    ),
     check(
       "profiles_age_filter_range",
       sql`${t.ageMin} >= 18 and ${t.ageMax} <= 100 and ${t.ageMin} <= ${t.ageMax}`,
