@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { CrownIcon } from "@/components/icons";
 import { NotificationSettings } from "@/components/notify/notification-settings";
+import { isDemoTester } from "@/discovery/testers";
 import { isModerator } from "@/moderation/moderators";
 import { hasPremium } from "@/premium/data";
 import { vapidPublicKey } from "@/push/server";
@@ -149,6 +150,19 @@ async function Account() {
               </span>
             </Link>
           </li>
+          {isDemoTester(user.email) && (
+            <li>
+              <Link
+                href="/demo"
+                className="text-fg flex items-center justify-between px-5 py-4 text-base font-semibold"
+              >
+                Demo tools
+                <span aria-hidden className="text-fg-subtle text-xl leading-none">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )}
           {isModerator(user.email) && (
             <li>
               <Link
