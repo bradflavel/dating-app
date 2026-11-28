@@ -1,4 +1,5 @@
 import "server-only";
+import { withoutInvisible } from "@/text/clean";
 import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
@@ -40,9 +41,12 @@ const samePair = (x: string, y: string) => {
   return and(eq(messages.userA, p.userA), eq(messages.userB, p.userB))!;
 };
 
-/** Collapses runs of whitespace, so padding can't be used to reach the opener length. */
+/**
+ * Removes invisible characters and collapses runs of whitespace, so neither can be used
+ * to reach the opener length, spoof how text reads, or send a message that looks empty.
+ */
 export function normaliseMessage(body: string): string {
-  return body
+  return withoutInvisible(body)
     .replace(/[^\S\n]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

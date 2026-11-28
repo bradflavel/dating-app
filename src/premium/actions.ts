@@ -84,8 +84,19 @@ export async function manageSubscription(): Promise<BillingResult> {
 
 const cityKey = z.string().min(1).max(50);
 
+/** Travel and saved-search changes, per person per hour. Plenty for real use. */
+const PREMIUM_CHANGES_PER_HOUR = 60;
+
+async function tooManyChanges(userId: string): Promise<boolean> {
+  const limit = await consumeRateLimit(`premium:${userId}`, PREMIUM_CHANGES_PER_HOUR, 3600);
+  return !limit.allowed;
+}
+
+const slowDown = { error: "That's a lot of changes. Try again in a while." };
+
 export async function chooseTravelCity(key: string): Promise<BillingResult> {
   const user = await requireUser();
+  if (await tooManyChanges(user.id)) return slowDown;
   if (!cityKey.safeParse(key).success) return { error: "Choose a city from the list." };
   try {
     await startTravel(user.id, key);
@@ -99,6 +110,7 @@ export async function chooseTravelCity(key: string): Promise<BillingResult> {
 
 export async function endTravel(): Promise<BillingResult> {
   const user = await requireUser();
+  if (await tooManyChanges(user.id)) return slowDown;
   await stopTravel(user.id);
   refresh();
   return {};
@@ -123,6 +135,7 @@ const searchId = z.uuid();
 
 export async function saveSearch(name: string): Promise<SearchResult> {
   const user = await requireUser();
+  if (await tooManyChanges(user.id)) return slowDown;
   if (typeof name !== "string") return { error: "Give the search a name." };
   return searchAction(() => saveCurrentSearch(user.id, name));
 }
@@ -144,11 +157,13 @@ export async function applySearch(id: string): Promise<SearchResult> {
 
 export async function removeSearch(id: string): Promise<SearchResult> {
   const user = await requireUser();
+  if (await tooManyChanges(user.id)) return slowDown;
   if (!searchId.safeParse(id).success) return {};
   return searchAction(() => deleteSavedSearch(user.id, id));
 }
 
 export async function toggleAlerts(on: boolean): Promise<SearchResult> {
   const user = await requireUser();
+  if (await tooManyChanges(user.id)) return slowDown;
   return searchAction(() => setAlerts(user.id, on === true));
 }

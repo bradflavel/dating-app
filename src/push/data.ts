@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { pushSubscriptions } from "@/db/schema";
 import { isPushEndpoint } from "./endpoints";
@@ -8,6 +8,9 @@ import { isPushEndpoint } from "./endpoints";
 export type DeviceSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 export class PushSubscriptionError extends Error {}
+
+/** Phones, tablets and browsers one person can get notifications on. */
+export const MAX_DEVICES = 10;
 
 /**
  * Saves this device for this person (ADR 0026). One browser has one subscription, so if
@@ -25,6 +28,12 @@ export async function saveSubscription(userId: string, sub: DeviceSubscription):
       target: pushSubscriptions.endpoint,
       set: { userId, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
     });
+  // Keep each person's most recent devices only, so one account can't make every
+  // notification fan out to hundreds of endpoints.
+  await getDb().execute(sql`
+    delete from ${pushSubscriptions} where user_id = ${userId} and id not in (
+      select id from ${pushSubscriptions} where user_id = ${userId}
+      order by created_at desc limit ${MAX_DEVICES})`);
 }
 
 /** Removes one of this person's own devices. Someone else's endpoint is never touched. */

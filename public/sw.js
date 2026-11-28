@@ -18,16 +18,14 @@ self.addEventListener("push", (event) => {
       tag: data.tag,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+      data: { url: samePath(data.url) },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  // Only ever a path on this site, so a notification can't send someone elsewhere.
-  const path = event.notification.data?.url || "/";
-  const target = new URL(path, self.location.origin).href;
+  const target = new URL(samePath(event.notification.data?.url), self.location.origin).href;
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -41,3 +39,19 @@ self.addEventListener("notificationclick", (event) => {
     })(),
   );
 });
+
+/**
+ * Only ever a path on this site, so a notification can't send someone elsewhere. A value
+ * like "//elsewhere.example" starts with "/" but points off-site, so the result is checked.
+ */
+function samePath(url) {
+  if (typeof url !== "string" || !url.startsWith("/")) return "/";
+  try {
+    const resolved = new URL(url, self.location.origin);
+    return resolved.origin === self.location.origin
+      ? resolved.pathname + resolved.search + resolved.hash
+      : "/";
+  } catch {
+    return "/";
+  }
+}

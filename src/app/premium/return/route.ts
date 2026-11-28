@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth/session";
-import { refreshPremium, syncCheckout } from "@/premium/sync";
+import { freshenSubscription, syncCheckout } from "@/premium/sync";
+import { consumeRateLimit } from "@/rate-limit";
 
 /**
  * Where Stripe sends people back to, after Checkout or after managing their subscription
@@ -17,12 +18,15 @@ export async function GET(request: NextRequest) {
   let destination = "/premium";
   try {
     if (sessionId) {
-      if (CHECKOUT_SESSION.test(sessionId)) {
+      // Each confirmation asks Stripe twice; a loop must not use up the app's Stripe quota.
+      const limit = await consumeRateLimit(`billing-return:${user.id}`, 20, 600);
+      if (limit.allowed && CHECKOUT_SESSION.test(sessionId)) {
         const synced = await syncCheckout(user.id, sessionId);
         destination = synced ? "/premium?welcome=1" : "/premium?pending=1";
       }
     } else {
-      await refreshPremium(user.id);
+      // At most once a minute per person, like the Premium page itself.
+      await freshenSubscription(user.id);
     }
   } catch {
     // Stripe couldn't be reached. The webhook or the next visit will catch up.
