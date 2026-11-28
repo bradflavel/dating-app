@@ -1,6 +1,6 @@
 # 0021. Deeper filters: preferences, mutual dealbreakers and "filter only what you share"
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0031](0031-privacy-hardening-after-review.md) (hidden values are never matched)
 - **Date:** 2026-11-24
 
 ## Context

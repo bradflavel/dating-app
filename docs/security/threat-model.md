@@ -74,27 +74,30 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 - **One visibility rule:** people see each other only if each fits the other's filters, and never across a block or a suspension. Matches keep seeing each other. Discover, profiles, photos, likes and chat all use the same SQL rule, `mutuallyVisible` / `canSee` in `src/discovery/data.ts` ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md)).
 - **Location:**
-  - stored rounded to about 1 km
-  - shown only as coarse distance buckets, and sorted by bucket rather than exact distance
-  - searches are rate-limited
+  - shifted by a fixed private 400–1,000 m per person, then rounded to about 1 km, so faked positions can only ever measure a point up to a kilometre from home ([ADR 0031](../adr/0031-privacy-hardening-after-review.md))
+  - can change at most 6 times a day
+  - shown only as coarse distance labels, sorted by label
   - travel mode uses city centres ([ADR 0029](../adr/0029-undo-and-travel-mode.md))
 - **Photos:** never public URLs. Each request is checked against the visibility rule.
-- **Sensitive answers:** shown only with consent, and filtering on them requires answering them yourself ([ADR 0021](../adr/0021-deeper-filters-and-dealbreakers.md)).
+- **Sensitive answers:** shown only with consent, and never used for matching unless shown. Filtering on them requires showing your own, so a filter can't reveal a hidden answer ([ADR 0021](../adr/0021-deeper-filters-and-dealbreakers.md), [ADR 0031](../adr/0031-privacy-hardening-after-review.md)).
+- **"Likes you":** the free count doesn't follow your own filters, so changing them can't reveal who liked you.
 - **Notifications:** never include message text or the name of anyone in an alert ([ADR 0026](../adr/0026-realtime-signals-and-push-notifications.md)).
 - **Real-time:** Ably only carries "something changed". Each browser's token can only subscribe to its own channel.
 - **Previews:** they have their own database branch and photo prefix, and their own push and real-time keys. A preview can't notify, charge or change production ([ADR 0016](../adr/0016-database-access-and-migrations.md), [ADR 0019](../adr/0019-private-photos-processed-on-the-server.md), [ADR 0028](../adr/0028-premium-payments-and-entitlements.md)).
-- **Errors and logs:** errors shown to users are generic. Environment validation names variables, never their values.
+- **Errors and logs:** errors shown to users are generic. Environment validation names variables, never their values. Database errors are redacted before logging, so query values (answers, locations, messages) never reach the logs.
 
 ### Denial of service and abuse
 
-- **Postgres-backed rate limits** on searches, profile views, likes and passes (60 a minute), filter changes, messages, reports, demo tools and payments ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0022](../adr/0022-likes-passes-and-matches.md)).
+- **Postgres-backed rate limits** on searches, profile views, likes and passes (60 a minute), filter changes, messages, reports, blocks, photo uploads and changes, profile edits, location (6 a day), payments and the Stripe return, Premium settings, push devices and demo tools ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0022](../adr/0022-likes-passes-and-matches.md), [review](review-2026-11.md)).
+- **Uploads** are capped at 25 megapixels and processed one size at a time. Each person can have at most 10 push devices.
 - **Daily like limit** and a 20-chat cap ([ADR 0013](../adr/0013-likes-limits-and-monetisation.md), [ADR 0025](../adr/0025-closing-chats-instead-of-ghosting.md)).
 - **Size caps:** on webhook bodies, uploads and every text field.
 - **Gap:** there's no protection against floods of new accounts beyond Google's own checks. That's acceptable at this scale. Before launch it needs bot protection (for example, Vercel BotID) on sign-up.
 
 ### Elevation of privilege
 
-- Moderator and demo-tester rights come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`), checked in both the pages and the actions.
+- Moderator and demo-tester rights come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`), checked in both the pages and the actions. Moderators can see a reported person's photos only while a report is open or recently resolved, and a suspension acts on the person named in the report, never an id sent by the form.
+- Suspended people's chats are frozen: no reminders, closures or notifications name the people they talked to.
 - Premium is checked in the data layer next to each feature's other rules, not in the UI.
 - **Supply chain** ([ADR 0010](../adr/0010-security-baseline.md)):
   - lockfile and `npm ci`

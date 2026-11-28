@@ -1,6 +1,6 @@
 # 0018. Storing profiles: coarse location, a consent log and rules in the database
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0031](0031-privacy-hardening-after-review.md) (location offset and change limit)
 - **Date:** 2026-11-24
 
 ## Context
