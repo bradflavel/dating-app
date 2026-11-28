@@ -13,6 +13,10 @@ export type BillingApi = {
   createCheckout(params: Stripe.Checkout.SessionCreateParams): Promise<{ url: string | null }>;
   createPortal(customer: string, returnUrl: string): Promise<{ url: string }>;
   price(id: string): Promise<Stripe.Price>;
+  /** Ends a subscription now, not at the end of the period (account deletion). */
+  cancelSubscription(id: string): Promise<unknown>;
+  /** Deletes a customer, which also removes their saved card and email from Stripe. */
+  deleteCustomer(id: string): Promise<unknown>;
 };
 
 let testApi: BillingApi | undefined;
@@ -37,6 +41,8 @@ export function billingApi(): BillingApi {
     createPortal: (customer, returnUrl) =>
       stripe.billingPortal.sessions.create({ customer, return_url: returnUrl }),
     price: (id) => stripe.prices.retrieve(id),
+    cancelSubscription: (id) => stripe.subscriptions.cancel(id),
+    deleteCustomer: (id) => stripe.customers.del(id),
   };
 }
 

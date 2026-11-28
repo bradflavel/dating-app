@@ -21,7 +21,7 @@ export default function Welcome({ searchParams }: PageProps<"/">) {
 }
 
 async function WelcomeActions({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const { error } = await searchParams;
+  const { error, deleted } = await searchParams;
   const user = await getCurrentUser().catch((error: unknown) => {
     // Let Next's own control-flow signals through (e.g. "render this at request time"),
     // otherwise the signed-out view would be baked into the static page at build time.
@@ -30,7 +30,18 @@ async function WelcomeActions({ searchParams }: { searchParams: PageProps<"/">["
     console.error("Welcome: session check failed:", error instanceof Error ? error.name : error);
     return null;
   });
-  if (!user) return <SignInButton failure={typeof error === "string" ? error : undefined} />;
+  if (!user) {
+    return (
+      <>
+        {deleted === "1" && (
+          <p role="status" className="bg-subtle text-fg text-body-m rounded-xl p-4">
+            Your account has been deleted. Thanks for trying the app.
+          </p>
+        )}
+        <SignInButton failure={typeof error === "string" ? error : undefined} />
+      </>
+    );
+  }
   return (
     <Link
       href="/home"

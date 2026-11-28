@@ -10,6 +10,7 @@
  * - safety.ts: blocks, reports and suspended accounts
  * - notify.ts: push subscriptions and sent reminders
  * - premium.ts: Stripe subscriptions, handled webhook events, saved searches and alerts
+ * - ops.ts: daily job runs
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
@@ -23,3 +24,4 @@ export * from "./chat";
 export * from "./safety";
 export * from "./notify";
 export * from "./premium";
+export * from "./ops";

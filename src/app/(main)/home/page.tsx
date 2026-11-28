@@ -179,6 +179,9 @@ async function Account() {
         </ul>
       </nav>
       <SignOutButton />
+      <Link href="/account/delete" className="text-fg-danger text-body-s self-center font-semibold">
+        Delete account
+      </Link>
     </div>
   );
 }

@@ -68,6 +68,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 - Reports keep their own copy of the profile and the last 200 messages, so evidence survives deletion by either person ([ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)).
 - Stripe events are recorded by id. Consent to sensitive fields is logged with the policy version.
+- Each daily job run is recorded (counts only) and shown to moderators ([ADR 0032](../adr/0032-account-deletion-and-data-retention.md)).
 - **Gap:** there's no general audit log of moderator actions. That's acceptable with one moderator, and needed if there are ever more.
 
 ### Information disclosure (seeing what you shouldn't)
@@ -85,6 +86,8 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 - **Real-time:** Ably only carries "something changed". Each browser's token can only subscribe to its own channel.
 - **Previews:** they have their own database branch and photo prefix, and their own push and real-time keys. A preview can't notify, charge or change production ([ADR 0016](../adr/0016-database-access-and-migrations.md), [ADR 0019](../adr/0019-private-photos-processed-on-the-server.md), [ADR 0028](../adr/0028-premium-payments-and-entitlements.md)).
 - **Errors and logs:** errors shown to users are generic. Environment validation names variables, never their values. Database errors are redacted before logging, so query values (answers, locations, messages) never reach the logs.
+
+- **Deleting your account** removes your data straight away. It cancels Premium in Stripe first, deletes your photo files, and keeps only reports (for a year after they're resolved) and suspensions ([ADR 0032](../adr/0032-account-deletion-and-data-retention.md)). Photo files nobody points to are cleaned up daily.
 
 ### Denial of service and abuse
 
@@ -111,13 +114,10 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 | Risk                                                          | Why it's accepted                              | When it must be fixed       |
 | ------------------------------------------------------------- | ---------------------------------------------- | --------------------------- |
-| No account deletion                                           | No real users yet                              | Phase 7b                    |
-| Reports outlive deleted accounts with no retention limit      | As above                                       | Phase 7b                    |
 | Previews start with a copy of production data                 | I'm the only real user                         | Before anyone else signs up |
 | No script-level CSP yet; XSS defence relies on React escaping | No `dangerouslySetInnerHTML` with user content | Phase 7d                    |
 | No bot protection on sign-up                                  | Google sign-in only, small scale               | Before launch               |
 | Logs kept for 1 hour (Vercel Hobby)                           | Limits investigation after the fact            | Before launch (log drain)   |
-| Daily job runs aren't recorded                                | Same                                           | Phase 7b                    |
 
 ## Security review, November 2026
 
