@@ -330,6 +330,26 @@ describe.skipIf(!adminUrl)("Premium (real Postgres, fake Stripe)", () => {
     expect((await getSubscription(alex.id))?.endsAtPeriodEnd).toBe(true);
   });
 
+  it("doesn't let a free count reveal who liked you when filters change", async () => {
+    const maya = await person("woman", "Maya");
+    const alex = await person("man", "Alex");
+    const ben = await person("man", "Ben");
+    await likePerson(alex, maya.id);
+    await likePerson(ben, maya.id);
+    expect(await likesYou(maya)).toEqual({ premium: false, total: 2 });
+    // Narrowing her filters so nobody fits doesn't change the count.
+    await getDb()
+      .update(profiles)
+      .set({ ageMin: 60, ageMax: 61 })
+      .where(sql`${profiles.userId} = ${maya.id}`);
+    expect(await likesYou(maya)).toEqual({ premium: false, total: 2 });
+
+    await handleStripeEvent(
+      event("customer.subscription.created", stripeSays("sub_m", maya.id, "active")),
+    );
+    expect(await likesYou(maya)).toMatchObject({ premium: true, total: 0, outside: 2, people: [] });
+  });
+
   it("stores nothing for a deleted account", async () => {
     const alex = await person("man");
     const sub = stripeSays("sub_1", alex.id, "active");

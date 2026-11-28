@@ -200,19 +200,20 @@ export async function listMatches(userId: string) {
 }
 
 /**
- * "Likes you" (ADR 0028). Everyone sees how many people are waiting for an answer; only
- * Premium sees who they are. This is the one place that decides, so no page can show the
- * people without Premium.
+ * "Likes you" (ADR 0028, ADR 0031). Everyone sees how many people are waiting for an
+ * answer; only Premium sees who they are. The list only has people the viewer can see
+ * (so they can be liked back); `outside` says how many more are outside the viewer's
+ * filters. This is the one place that decides, so no page can show people without Premium.
  */
 export async function likesYou(
   viewer: Viewer,
   pages = 1,
 ): Promise<
-  { premium: false; total: number } | { premium: true; total: number; people: DiscoverPerson[] }
+  | { premium: false; total: number }
+  | { premium: true; total: number; outside: number; people: DiscoverPerson[] }
 > {
-  if (!(await hasPremium(viewer.id))) {
-    return { premium: false, total: await countLikesYou(viewer) };
-  }
+  const waiting = await countLikesYou(viewer);
+  if (!(await hasPremium(viewer.id))) return { premium: false, total: waiting };
   const { total, people } = await listDiscover(viewer, { sort: "newest", pages, likesYou: true });
-  return { premium: true, total, people };
+  return { premium: true, total, outside: Math.max(0, waiting - total), people };
 }
