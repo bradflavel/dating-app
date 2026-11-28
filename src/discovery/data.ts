@@ -209,6 +209,25 @@ function likesYou(viewer: Viewer): SQL {
   )!;
 }
 
+/**
+ * How many people fit the viewer's current search and finished joining after `since`,
+ * and the viewer hasn't decided on yet. For search alerts (ADR 0030).
+ */
+export async function countNewSince(viewer: Viewer, since: Date): Promise<number> {
+  const [{ total }] = await getDb()
+    .select({ total: sql<number>`count(*)::int` })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(
+      and(
+        mutuallyVisible(viewer),
+        sql`${relation} = 'none'`,
+        sql`${c.onboardingCompletedAt} > ${since.toISOString()}`,
+      ),
+    );
+  return total;
+}
+
 /** How many people are waiting in "Likes you". Everyone sees this; Premium sees who. */
 export async function countLikesYou(viewer: Viewer): Promise<number> {
   const [{ total }] = await getDb()

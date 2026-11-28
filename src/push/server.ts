@@ -46,10 +46,31 @@ const statusOf = (error: unknown) =>
     ? (error as { statusCode: number }).statusCode
     : null;
 
-/** Sends to every device this person turned notifications on for. */
-export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
+/**
+ * Push services' way of saying "this device was subscribed with a different signing key":
+ * FCM answers 403; Apple answers 400 with VapidPkHashMismatch. It happens to a preview's
+ * copy of a production subscription, or after keys change.
+ */
+function wrongKey(error: unknown): boolean {
+  const status = statusOf(error);
+  if (status === 403) return true;
+  const body =
+    typeof error === "object" && error !== null && "body" in error
+      ? String((error as { body: unknown }).body)
+      : "";
+  return status === 400 && body.includes("VapidPkHashMismatch");
+}
+
+export type PushOutcome = { sent: number; wrongKey: number; failed: number };
+
+/**
+ * Sends to every device this person turned notifications on for. One device failing never
+ * stops the others, and never fails whatever triggered the notification.
+ */
+export async function pushTo(userId: string, payload: PushPayload): Promise<PushOutcome> {
+  const outcome: PushOutcome = { sent: 0, wrongKey: 0, failed: 0 };
   const send = sender();
-  if (!send) return;
+  if (!send) return outcome;
   const subscriptions = await getDb()
     .select()
     .from(pushSubscriptions)
@@ -64,19 +85,23 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<void
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           JSON.stringify(payload),
         );
+        outcome.sent += 1;
       } catch (error) {
         const status = statusOf(error);
         // Unsubscribed or expired: forget it.
         if (status === 404 || status === 410) stale.push(s.id);
-        // Signed with another environment's keys (a preview's copy of a production
-        // subscription), or our own keys are wrong. Never delete on this: a wrong key
-        // would otherwise wipe everyone's subscriptions.
-        else if (status === 403) return;
-        else throw error;
+        // Signed with another environment's keys, or our own keys are wrong. Never
+        // delete on this: a wrong key would otherwise wipe everyone's subscriptions.
+        else if (wrongKey(error)) outcome.wrongKey += 1;
+        else {
+          outcome.failed += 1;
+          console.error(`Push to a device failed with status ${status ?? "unknown"}`);
+        }
       }
     }),
   );
   if (stale.length > 0) {
     await getDb().delete(pushSubscriptions).where(inArray(pushSubscriptions.id, stale));
   }
+  return outcome;
 }

@@ -33,3 +33,4 @@ Why the system is built the way it is. See [0001](0001-record-architecture-decis
 | [0027](0027-discover-views.md)                               | Discover views: list, grid and swipe                                                 | Accepted                                                              |
 | [0028](0028-premium-payments-and-entitlements.md)            | Premium: Stripe Checkout, synced subscriptions and server-side entitlements          | Accepted                                                              |
 | [0029](0029-undo-and-travel-mode.md)                         | Premium: undo a pass and travel mode                                                 | Accepted                                                              |
+| [0030](0030-saved-searches-and-alerts.md)                    | Premium: saved searches and new-people alerts                                        | Accepted                                                              |

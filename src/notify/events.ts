@@ -107,6 +107,18 @@ export function notifyReminder(waitingId: string, remindedId: string) {
   });
 }
 
+/** New people fit someone's search (Premium alerts, ADR 0030). Nobody is named. */
+export function notifySearchAlert(userId: string, count: number) {
+  return deliver(async () => {
+    await pushTo(userId, {
+      title: count === 1 ? "Someone new fits your search" : `${count} new people fit your search`,
+      body: "Have a look in Discover.",
+      url: "/discover?sort=newest",
+      tag: "search-alert",
+    });
+  });
+}
+
 /**
  * Something changed that only needs screens refreshed: "I'm busy", a block or an unmatch.
  * Blocks and unmatches are never announced, so this sends no push.

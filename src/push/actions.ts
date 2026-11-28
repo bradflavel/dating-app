@@ -42,11 +42,19 @@ export async function sendTestPush(): Promise<PushResult> {
   const user = await requireUser();
   const limit = await consumeRateLimit(`push-test:${user.id}`, 5, 3600);
   if (!limit.allowed) return { error: "That's enough tests for now. Try again later." };
-  await pushTo(user.id, {
+  const outcome = await pushTo(user.id, {
     title: "Notifications are on",
     body: "This is how messages, matches and reminders will reach you.",
     url: "/home",
     tag: "test",
   });
-  return {};
+  if (outcome.sent > 0) return {};
+  if (outcome.wrongKey > 0) {
+    return {
+      error:
+        "This device's notifications were set up by another version of the app. Turn notifications off, then on again, to fix it.",
+    };
+  }
+  if (outcome.failed > 0) return { error: "That didn't reach your device. Try again later." };
+  return { error: "Notifications aren't on for any of your devices yet." };
 }

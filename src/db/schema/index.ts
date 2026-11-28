@@ -9,7 +9,7 @@
  * - chat.ts: messages, closures and busy extensions
  * - safety.ts: blocks, reports and suspended accounts
  * - notify.ts: push subscriptions and sent reminders
- * - premium.ts: Stripe subscriptions and handled webhook events
+ * - premium.ts: Stripe subscriptions, handled webhook events, saved searches and alerts
  *
  * After changing the schema, run `npm run db:generate` to create a migration.
  */
