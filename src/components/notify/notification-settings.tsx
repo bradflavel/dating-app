@@ -14,6 +14,13 @@ type State =
 /** The event Chrome and Edge fire when the app can be installed. */
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 
+/** Whether a subscription was made with this signing key. */
+function sameKey(current: ArrayBuffer | null, expected: Uint8Array): boolean {
+  if (!current) return false;
+  const bytes = new Uint8Array(current);
+  return bytes.length === expected.length && bytes.every((b, i) => b === expected[i]);
+}
+
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4))
     .replace(/-/g, "+")
@@ -55,7 +62,19 @@ export function NotificationSettings({ publicKey }: { publicKey: string | null }
       if (!publicKey) return setState("not-set-up");
       if (Notification.permission === "denied") return setState("blocked");
       const registration = await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
+      let existing = await registration.pushManager.getSubscription();
+      if (existing && !sameKey(existing.options.applicationServerKey, keyBytes(publicKey))) {
+        // Subscribed with another signing key (keys changed, or another version of the app
+        // on this address): push services would refuse it, so subscribe again with ours.
+        await existing.unsubscribe();
+        existing =
+          Notification.permission === "granted"
+            ? await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes(publicKey),
+              })
+            : null;
+      }
       if (existing) {
         // Re-save it, in case it was renewed or this device was used by someone else.
         await turnOnPush(existing.toJSON());

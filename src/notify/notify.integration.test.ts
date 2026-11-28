@@ -26,6 +26,7 @@ describe.skipIf(!adminUrl)("notifications (real Postgres)", () => {
   let pushes: { endpoint: string; title: string; body: string; url: string }[] = [];
   let signals: string[] = [];
   let failWith: number | null = null;
+  let failBody = "";
 
   beforeAll(async () => {
     database = await createTestDatabase(adminUrl!);
@@ -38,8 +39,11 @@ describe.skipIf(!adminUrl)("notifications (real Postgres)", () => {
     pushes = [];
     signals = [];
     failWith = null;
+    failBody = "";
     setPushSenderForTests(async (subscription, payload) => {
-      if (failWith) throw Object.assign(new Error("push failed"), { statusCode: failWith });
+      if (failWith) {
+        throw Object.assign(new Error("push failed"), { statusCode: failWith, body: failBody });
+      }
       pushes.push({ endpoint: subscription.endpoint, ...JSON.parse(payload) });
     });
     setRealtimePublisherForTests(async (channel) => {
@@ -204,6 +208,21 @@ describe.skipIf(!adminUrl)("notifications (real Postgres)", () => {
     const alex = await person("man", "Alex");
     failWith = 403;
     await pushTo(alex.id, { title: "t", body: "b", url: "/", tag: "t" });
+    expect(await getDb().select().from(pushSubscriptions)).toHaveLength(1);
+    // Apple's way of saying the same thing (a preview's copy of a production device).
+    failWith = 400;
+    failBody = '{"reason":"VapidPkHashMismatch"}';
+    expect(await pushTo(alex.id, { title: "t", body: "b", url: "/", tag: "t" })).toEqual({
+      sent: 0,
+      wrongKey: 1,
+      failed: 0,
+    });
+    // Anything else is logged and skipped: it never fails what triggered the push.
+    failWith = 500;
+    failBody = "";
+    expect(await pushTo(alex.id, { title: "t", body: "b", url: "/", tag: "t" })).toMatchObject({
+      failed: 1,
+    });
     expect(await getDb().select().from(pushSubscriptions)).toHaveLength(1);
     failWith = 410;
     await pushTo(alex.id, { title: "t", body: "b", url: "/", tag: "t" });
