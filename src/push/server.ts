@@ -1,6 +1,6 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { getDb } from "@/db/client";
 import { pushSubscriptions } from "@/db/schema";
 import { isPushEndpoint } from "./endpoints";
@@ -36,9 +36,9 @@ function sender(): Sender | null {
   if (!publicKey || !privateKey) return null;
   // Push services use this to contact the sender about problems; the site is enough.
   const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  webpush.setVapidDetails(site ? `https://${site}` : "https://localhost", publicKey, privateKey);
+  setVapidDetails(site ? `https://${site}` : "https://localhost", publicKey, privateKey);
   return (subscription, payload) =>
-    webpush.sendNotification(subscription, payload, { TTL: 24 * 60 * 60, timeout: 5000 });
+    sendNotification(subscription, payload, { TTL: 24 * 60 * 60, timeout: 5000 });
 }
 
 const statusOf = (error: unknown) =>
