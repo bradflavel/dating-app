@@ -9,10 +9,19 @@ import { getSubscription } from "./data";
 import { appOrigin } from "./origin";
 import { billingApi } from "./stripe";
 import { billingEnvironment } from "./sync";
+import {
+  deleteSavedSearch,
+  saveCurrentSearch,
+  SearchError,
+  setAlerts,
+  useSavedSearch,
+} from "./searches";
 import { startTravel, stopTravel, TravelError } from "./travel";
+import { FilterNotAllowedError } from "@/discovery/filters";
 
 /**
- * Starting and managing Premium (ADR 0028), and travel mode (ADR 0029). Both send the person to a page Stripe hosts,
+ * Starting and managing Premium (ADR 0028), travel mode (ADR 0029), and saved searches
+ * and alerts (ADR 0030). Both send the person to a page Stripe hosts,
  * so card details never touch this app. Nothing here grants Premium: that only happens
  * when the app reads the finished subscription back from Stripe.
  */
@@ -93,4 +102,53 @@ export async function endTravel(): Promise<BillingResult> {
   await stopTravel(user.id);
   refresh();
   return {};
+}
+
+export type SearchResult = { error?: string; message?: string };
+
+async function searchAction(run: () => Promise<string | void>): Promise<SearchResult> {
+  try {
+    const message = await run();
+    refresh();
+    return message ? { message } : {};
+  } catch (error) {
+    if (error instanceof SearchError || error instanceof FilterNotAllowedError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+}
+
+const searchId = z.uuid();
+
+export async function saveSearch(name: string): Promise<SearchResult> {
+  const user = await requireUser();
+  if (typeof name !== "string") return { error: "Give the search a name." };
+  return searchAction(() => saveCurrentSearch(user.id, name));
+}
+
+export async function applySearch(id: string): Promise<SearchResult> {
+  const user = await requireUser();
+  if (!searchId.safeParse(id).success) return { error: "That search doesn't exist any more." };
+  if (!(await consumeRateLimit(`filters:${user.id}`, 60, 3600)).allowed) {
+    return { error: "You've changed your filters a lot recently. Try again later." };
+  }
+  return searchAction(async () => {
+    const { skipped } = await useSavedSearch(user.id, id);
+    if (skipped > 0) {
+      return `Search applied. ${skipped} filter${skipped === 1 ? " was" : "s were"} left out because your own answers have changed.`;
+    }
+    return "Search applied. Discover now uses it.";
+  });
+}
+
+export async function removeSearch(id: string): Promise<SearchResult> {
+  const user = await requireUser();
+  if (!searchId.safeParse(id).success) return {};
+  return searchAction(() => deleteSavedSearch(user.id, id));
+}
+
+export async function toggleAlerts(on: boolean): Promise<SearchResult> {
+  const user = await requireUser();
+  return searchAction(() => setAlerts(user.id, on === true));
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { refresh } from "next/cache";
 import { requireUser } from "@/auth/session";
 import { isDemoTester } from "@/discovery/testers";
+import { alertsOn, checkAlert } from "@/premium/searches";
 import { consumeRateLimit } from "@/rate-limit";
 import {
   ageDemoChats,
@@ -76,6 +77,29 @@ export async function moreDemoLikes(): Promise<DemoResult> {
         added === 0
           ? "No more demo people to add likes from. Create a new batch first."
           : `${added} more demo ${added === 1 ? "person likes" : "people like"} you now.`,
+    };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+/**
+ * Runs your saved-search alert now instead of waiting for the daily job (ADR 0030). Turn
+ * alerts on, create demo profiles, then run this: the new demo people count as new.
+ */
+export async function runSearchAlert(): Promise<DemoResult> {
+  try {
+    const user = await requireTester();
+    if (!(await alertsOn(user.id))) {
+      return { error: "Turn on alerts in Saved searches first (that needs Premium)." };
+    }
+    const fresh = await checkAlert(user.id, user.email);
+    return {
+      message:
+        fresh === 0
+          ? "Nobody new fits your search since the last check."
+          : `${fresh} new ${fresh === 1 ? "person fits" : "people fit"} your search. If notifications are on, you've been sent one.`,
     };
   } catch (error) {
     if (error instanceof DemoSeedError) return { error: error.message };

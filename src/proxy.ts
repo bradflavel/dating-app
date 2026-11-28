@@ -31,5 +31,6 @@ export const config = {
     "/likes/:path*",
     "/premium/:path*",
     "/travel/:path*",
+    "/searches/:path*",
   ],
 };

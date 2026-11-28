@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { ChevronLeftIcon } from "@/components/icons";
+import { ChevronLeftIcon, CrownIcon } from "@/components/icons";
 import { getFilters } from "@/discovery/data";
 import { FILTER_FIELDS } from "@/discovery/filter-fields";
 import { getFilterSettings } from "@/discovery/filters";
@@ -21,6 +21,13 @@ export default function FiltersPage() {
           <ChevronLeftIcon size={24} />
         </Link>
         <h1 className="text-heading-l text-fg font-semibold">Filters</h1>
+        <Link
+          href="/searches"
+          className="bg-premium-subtle text-fg-premium ml-auto flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold"
+        >
+          <CrownIcon size={16} />
+          Saved searches
+        </Link>
       </header>
       <p className="bg-subtle text-body-s text-fg-muted rounded-lg p-4">
         Every filter is free. Filters work both ways: you&rsquo;ll only see people whose filters you

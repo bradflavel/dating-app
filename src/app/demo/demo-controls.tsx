@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ageChats, createDemo, moreDemoLikes, removeDemo, type DemoResult } from "@/demo/actions";
+import {
+  ageChats,
+  createDemo,
+  moreDemoLikes,
+  removeDemo,
+  runSearchAlert,
+  type DemoResult,
+} from "@/demo/actions";
 
 export function DemoControls({ canCreate, canRemove }: { canCreate: boolean; canRemove: boolean }) {
   const [result, setResult] = useState<DemoResult>({});
@@ -50,6 +57,20 @@ export function DemoControls({ canCreate, canRemove }: { canCreate: boolean; can
           className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
         >
           Move my demo chats 3 days back
+        </button>
+      </div>
+      <div className="border-border flex flex-col gap-2 border-t pt-4">
+        <p className="text-body-s text-fg-muted">
+          Saved-search alerts run once a day. To try one now, turn alerts on in Saved searches,
+          create demo profiles, then check: the new demo people count as new.
+        </p>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => run(runSearchAlert)}
+          className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
+        >
+          Check my search alert now
         </button>
       </div>
       <p role="status" className="text-body-s text-fg-muted min-h-5">
