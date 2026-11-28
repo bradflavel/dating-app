@@ -1,7 +1,15 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { profiles, reportMessages, reports, sessions, suspensions, users } from "@/db/schema";
+import {
+  profiles,
+  pushSubscriptions,
+  reportMessages,
+  reports,
+  sessions,
+  suspensions,
+  users,
+} from "@/db/schema";
 
 /**
  * The moderation queue (ADR 0024). Callers must check `requireModerator` first; this
@@ -69,6 +77,15 @@ export async function dismissReport(reportId: string, moderatorEmail: string, no
  * for everyone (the visibility rule hides suspended people). Its data is kept, so a
  * mistake can be undone. Every open report about it is marked as actioned.
  */
+/** Suspends the person a report is about. Who that is comes from the report, never the form. */
+export async function suspendReported(reportId: string, moderatorEmail: string, reason: string) {
+  const [report] = await getDb()
+    .select({ reportedId: reports.reportedId })
+    .from(reports)
+    .where(eq(reports.id, reportId));
+  if (report) await suspendAccount(report.reportedId, moderatorEmail, reason);
+}
+
 export async function suspendAccount(userId: string, moderatorEmail: string, reason: string) {
   await getDb().transaction(async (tx) => {
     const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
@@ -78,6 +95,8 @@ export async function suspendAccount(userId: string, moderatorEmail: string, rea
         .values({ userId, email: user.email.toLowerCase(), reason, createdBy: moderatorEmail })
         .onConflictDoNothing();
       await tx.delete(sessions).where(eq(sessions.userId, userId));
+      // No more notifications either: they'd name the people they were talking to.
+      await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
     }
     await tx
       .update(reports)
@@ -129,11 +148,23 @@ export async function isSuspended(userId: string): Promise<boolean> {
 }
 
 /** Whether anyone has ever reported this person (moderators may then see their photos). */
+/** How long after a report is resolved moderators can still see the person's photos. */
+export const REPORT_PHOTO_ACCESS_DAYS = 30;
+
+/**
+ * Whether this person has an open report, or one resolved recently, so a moderator may
+ * look at their photos. Not for ever: a dismissed report from years ago is no reason to.
+ */
 export async function hasBeenReported(userId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: reports.id })
     .from(reports)
-    .where(eq(reports.reportedId, userId))
+    .where(
+      and(
+        eq(reports.reportedId, userId),
+        sql`(${reports.status} = 'open' or ${reports.resolvedAt} > now() - make_interval(days => ${REPORT_PHOTO_ACCESS_DAYS}))`,
+      ),
+    )
     .limit(1);
   return Boolean(row);
 }

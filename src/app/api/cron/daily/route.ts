@@ -21,10 +21,10 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   const given = request.headers.get("authorization") ?? "";
   const expected = `Bearer ${secret}`;
-  const ok =
-    Boolean(secret) &&
-    given.length === expected.length &&
-    timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  // Compared as bytes: a header with multi-byte characters must fail, not crash.
+  const ok = Boolean(secret) && a.length === b.length && timingSafeEqual(a, b);
   if (!ok) return new Response("Unauthorized", { status: 401 });
 
   const closed = await closeOverdue();
