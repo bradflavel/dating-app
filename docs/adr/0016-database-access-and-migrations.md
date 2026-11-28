@@ -64,6 +64,6 @@ One thing remains before a real launch: a preview branch starts as a copy of pro
 
 ## Update (2026-11-28): preview branches must be cleaned up
 
-The Neon integration creates a database branch for every Git branch that gets a preview, and doesn't delete it until the Git branch is deleted. I keep merged Git branches, so preview database branches piled up: one per feature branch since 4b, plus production's, reaching the free plan's limit of 10. The next preview (6c) then failed before building, with only "Resource provisioning failed".
+The Neon integration creates a database branch for every Git branch that gets a preview, and only deletes it when that branch's Vercel preview deployments are deleted. Old preview deployments are kept (and so are merged Git branches), so preview database branches piled up: one per feature branch since 4b, plus production's, reaching the free plan's limit of 10. The next preview (6c) then failed before building, with only "Resource provisioning failed".
 
-From now on, after a feature branch is merged, I delete its preview database branch in Neon (the Git branch stays). Before a real launch, this should be automated: either delete preview branches when their pull request merges, or move to a plan with more branches.
+From now on, after a feature branch is merged, I delete its preview database branch in Neon (Neon's "Clean up branches" does this; the Git branch stays). Before a real launch, this should be automated: either delete preview branches when their pull request merges, or move to a plan with more branches.

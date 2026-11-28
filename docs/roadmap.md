@@ -28,7 +28,7 @@ Each phase is delivered as one or more pull requests from `feat/*` branches, eac
 - **Report retention**: reports and their copies outlive deleted accounts ([ADR 0024](adr/0024-blocking-reporting-and-moderation.md)). Add a retention limit (e.g. delete resolved reports after a year) before real users.
 - **Moderation follow-ups**: an appeal route and email for suspended people, and report claiming if there's ever more than one moderator.
 - **Discover performance**: the visibility query doesn't use the location index yet. Phase 7's load test decides whether it needs one.
-- **Preview database branches** pile up, because merged Git branches are kept, and the free plan allows 10. Delete each one in Neon after its pull request merges, and automate this before launch ([ADR 0016](adr/0016-database-access-and-migrations.md) update).
+- **Preview database branches** pile up, because Neon only deletes one when its Vercel preview deployments are deleted, and the free plan allows 10. Delete each one in Neon after its pull request merges, and automate this before launch ([ADR 0016](adr/0016-database-access-and-migrations.md) update).
 - **Preview data**: preview database branches start as a copy of production's data ([ADR 0016](adr/0016-database-access-and-migrations.md)). Switch to schema-only or anonymised preview branches before real users sign up.
 - **Filters not built yet**: height range and relationship goals ([ADR 0021](adr/0021-deeper-filters-and-dealbreakers.md)).
 - **Demo profiles** live in production behind `DEMO_TESTER_EMAILS`. Exclude `isDemo` from any future analytics.
