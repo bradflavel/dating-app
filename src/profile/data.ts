@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { consents, interests, photos, profileInterests, profiles } from "@/db/schema";
@@ -14,7 +15,7 @@ import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
  */
 
 /** Version of the consent wording shown to the user; recorded with each consent. */
-export const VALUES_CONSENT_POLICY_VERSION = "2026-11-24";
+export const VALUES_CONSENT_POLICY_VERSION = "2026-11-28";
 
 export const ONBOARDING_STEPS = ["about", "photos", "interests", "lifestyle", "location"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
@@ -144,16 +145,44 @@ export async function saveLifestyle(userId: string, input: LifestyleInput): Prom
 }
 
 /**
- * Rounds to 2 decimal places (about 1.1 km of latitude), so stored positions can't be
- * used to pinpoint someone, even by trilateration from several distance readings (ADR 0018).
+ * Rounds to 2 decimal places (about 1.1 km of latitude), so a stored position is never
+ * more precise than that (ADR 0018). On its own this doesn't stop trilateration; see
+ * privateOffset below and the limit on location changes (ADR 0031).
  */
 export function coarsen(coordinate: number): number {
   return Math.round(coordinate * 100) / 100;
 }
 
+/**
+ * A fixed, private shift of 400–1,000 m in a direction unique to each person (ADR 0031).
+ * Rounding alone still let someone trace a person's ~1 km cell by measuring from many
+ * faked positions. With this shift, everything they could measure is about a point up to
+ * a kilometre from the real one, and because it never changes, measuring more doesn't
+ * average it away. It's derived from a server secret, so nobody can work it backwards.
+ */
+export function privateOffset(userId: string): { north: number; east: number } {
+  const secret = process.env.BETTER_AUTH_SECRET ?? "local-development-only";
+  const digest = createHmac("sha256", secret).update(`location:${userId}`).digest();
+  const angle = (digest.readUInt32BE(0) / 2 ** 32) * 2 * Math.PI;
+  const metres = 400 + (digest.readUInt32BE(4) / 2 ** 32) * 600;
+  return { north: metres * Math.cos(angle), east: metres * Math.sin(angle) };
+}
+
+const METRES_PER_DEGREE = 111_320;
+
+/** Applies someone's private offset, then rounds to the ~1 km grid (ADR 0018, ADR 0031). */
+export function storedPosition(userId: string, latitude: number, longitude: number) {
+  const { north, east } = privateOffset(userId);
+  const lat = Math.max(-90, Math.min(90, latitude + north / METRES_PER_DEGREE));
+  const cos = Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+  let lng = longitude + east / (METRES_PER_DEGREE * cos);
+  if (lng > 180) lng -= 360;
+  if (lng < -180) lng += 360;
+  return { lat: coarsen(lat), lng: coarsen(lng) };
+}
+
 export async function saveLocation(userId: string, input: LocationInput): Promise<void> {
-  const lat = coarsen(input.latitude);
-  const lng = coarsen(input.longitude);
+  const { lat, lng } = storedPosition(userId, input.latitude, input.longitude);
   const updated = await getDb()
     .update(profiles)
     .set({

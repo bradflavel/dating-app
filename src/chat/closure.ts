@@ -3,7 +3,7 @@ import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import { busyExtensions, closures, likes, matches, messages, passes, profiles } from "@/db/schema";
 import { notifyClosure, notifyQuietly } from "@/notify/events";
-import { blockedBetween } from "@/safety/sql";
+import { blockedBetween, suspended } from "@/safety/sql";
 import {
   BUSY_EXTENSION_DAYS,
   CLOSE_AFTER_DAYS,
@@ -49,6 +49,16 @@ async function isMatchedIn(tx: Tx, a: string, b: string): Promise<boolean> {
     .from(matches)
     .where(and(eq(matches.userA, p.userA), eq(matches.userB, p.userB)));
   return Boolean(row);
+}
+
+/** Whether either person has been suspended (ADR 0024): their chats are frozen. */
+async function eitherSuspended(tx: Tx, a: string, b: string): Promise<boolean> {
+  const [row] = await tx
+    .execute<{ yes: boolean }>(
+      sql`select (${suspended(sql`${a}`)} or ${suspended(sql`${b}`)}) as yes`,
+    )
+    .then((r) => r.rows);
+  return Boolean(row?.yes);
 }
 
 async function lastMessage(tx: Tx, a: string, b: string) {
@@ -109,7 +119,10 @@ export async function closePolitely(
   if (message === undefined) throw new ClosureError("Choose a closing message.");
   await getDb().transaction(async (tx) => {
     await lockPair(tx, viewerId, otherId);
-    if (!(await isMatchedIn(tx, viewerId, otherId))) {
+    if (
+      !(await isMatchedIn(tx, viewerId, otherId)) ||
+      (await eitherSuspended(tx, viewerId, otherId))
+    ) {
       throw new ClosureError("This chat has already ended.");
     }
     // The goodbye is also kept as an ordinary message, like the rest of the chat.
@@ -130,7 +143,10 @@ export async function closePolitely(
 export async function markBusy(viewerId: string, otherId: string): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lockPair(tx, viewerId, otherId);
-    if (!(await isMatchedIn(tx, viewerId, otherId))) {
+    if (
+      !(await isMatchedIn(tx, viewerId, otherId)) ||
+      (await eitherSuspended(tx, viewerId, otherId))
+    ) {
       throw new ClosureError("This chat has already ended.");
     }
     const last = await lastMessage(tx, viewerId, otherId);
@@ -160,7 +176,9 @@ export async function closeOverdue(userId?: string): Promise<number> {
         select distinct on (m.user_a, m.user_b) m.user_a, m.user_b, m.sender_id, m.created_at
         from ${messages} m
         join ${matches} x on x.user_a = m.user_a and x.user_b = m.user_b
-        ${userId ? sql`where ${userId} in (m.user_a, m.user_b)` : sql``}
+        -- A suspended person's chats are frozen: nobody is told anything about them.
+        where not ${suspended(sql`m.user_a`)} and not ${suspended(sql`m.user_b`)}
+        ${userId ? sql`and ${userId} in (m.user_a, m.user_b)` : sql``}
         order by m.user_a, m.user_b, m.created_at desc
       )
       select l.user_a, l.user_b, l.sender_id from last l
@@ -268,6 +286,7 @@ export async function listClosureNotices(userId: string): Promise<ClosureNotice[
           and(eq(closures.userB, userId), eq(closures.seenByB, false)),
         ),
         sql`not ${blockedBetween(sql`${userId}`, other(userId))}`,
+        sql`not ${suspended(other(userId))}`,
       ),
     )
     .orderBy(desc(closures.createdAt));
@@ -309,6 +328,7 @@ export async function latestClosure(viewerId: string, otherId: string) {
       and(
         inPair(closures, viewerId, otherId),
         sql`not ${blockedBetween(sql`${viewerId}`, sql`${otherId}`)}`,
+        sql`not ${suspended(sql`${otherId}`)}`,
       ),
     )
     .orderBy(desc(closures.createdAt))

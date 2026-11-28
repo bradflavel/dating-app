@@ -10,8 +10,8 @@ import { hasBeenReported } from "@/moderation/data";
  * Your own photos, the photos of anyone you can currently see in Discover (which is
  * mutual: they can see yours too), and your matches' photos (ADR 0022), never across a
  * block or suspension (ADR 0024). The Discover rule already hides demo profiles from
- * non-testers. Moderators can also see the photos of anyone who has been reported, to
- * judge reports about photos.
+ * non-testers. Moderators can also see the photos of anyone with an open report, or one
+ * resolved in the last 30 days, to judge reports about photos.
  */
 export async function canViewPhotos(viewer: Viewer, ownerId: string): Promise<boolean> {
   if (viewer.id === ownerId) return true;

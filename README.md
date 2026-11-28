@@ -24,7 +24,7 @@ A mobile-first dating web app built around search rather than a hidden ranking: 
 
 ## Status
 
-See the [roadmap](docs/roadmap.md). **Phases 1 to 5 are done**: accounts and onboarding, private photos, search-first Discover with mutual filters and list, grid and swipe views, likes and matches, messaging, block, unmatch, report and moderation, closing chats instead of ghosting, real-time updates and push notifications. **Currently: Phase 6, Premium.** Phase 7 is hardening and the full write-up.
+See the [roadmap](docs/roadmap.md). **Phases 1 to 6 are done**: accounts and onboarding, private photos, search-first Discover with mutual filters and list, grid and swipe views, likes and matches, messaging, block, unmatch, report and moderation, closing chats instead of ghosting, real-time updates and push notifications, and Premium (Stripe test mode). **Currently: Phase 7, hardening**, followed by the full write-up.
 
 Design system and screens: [docs/design.md](docs/design.md). Every significant decision: [docs/adr](docs/adr/README.md).
 

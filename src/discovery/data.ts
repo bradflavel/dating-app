@@ -228,13 +228,28 @@ export async function countNewSince(viewer: Viewer, since: Date): Promise<number
   return total;
 }
 
-/** How many people are waiting in "Likes you". Everyone sees this; Premium sees who. */
+/**
+ * How many people are waiting in "Likes you", whatever the viewer's own filters are
+ * (ADR 0031). If the count followed the viewer's filters, narrowing them and watching the
+ * count change would reveal who liked them without Premium. Blocked and suspended people
+ * never count, and demo profiles only count for testers.
+ */
 export async function countLikesYou(viewer: Viewer): Promise<number> {
   const [{ total }] = await getDb()
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
     .innerJoin(c, sql`true`)
-    .where(likesYou(viewer));
+    .where(
+      and(
+        eq(v.userId, viewer.id),
+        ne(c.userId, v.userId),
+        neverHidden(),
+        isNotNull(c.onboardingCompletedAt),
+        sql`${likedViewerAt} is not null`,
+        sql`${relation} = 'none'`,
+        isDemoTester(viewer.email) ? undefined : eq(c.isDemo, false),
+      ),
+    );
   return total;
 }
 

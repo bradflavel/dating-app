@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { closeOverdue, closePolitely, markBusy } from "@/chat/closure";
+import { ClosureError, closeOverdue, closePolitely, markBusy } from "@/chat/closure";
 import { sendMessage } from "@/chat/data";
 import { sendReminders } from "@/chat/reminders";
 import { getDb, resetDbForTests } from "@/db/client";
@@ -10,6 +10,7 @@ import { busyExtensions, messages, photos, profiles, pushSubscriptions, users } 
 import type { Viewer } from "@/discovery/data";
 import { resetServerEnvForTests } from "@/env";
 import { likePerson } from "@/likes/data";
+import { suspendAccount } from "@/moderation/data";
 import type { Gender } from "@/profile/options";
 import { PushSubscriptionError, removeSubscription, saveSubscription } from "@/push/data";
 import { pushTo, setPushSenderForTests } from "@/push/server";
@@ -184,6 +185,20 @@ describe.skipIf(!adminUrl)("notifications (real Postgres)", () => {
     await markBusy(maya.id, alex.id);
     await daysPass(3.5);
     expect(await sendReminders()).toBe(0);
+  });
+
+  it("goes quiet about a suspended person: no reminders, closures or devices left", async () => {
+    const { alex, maya } = await chatting();
+    await suspendAccount(alex.id, "mod@example.com", "test");
+    expect(await getDb().select().from(pushSubscriptions)).toHaveLength(1); // Maya's only
+    pushes = [];
+    await daysPass(3.5);
+    expect(await sendReminders()).toBe(0);
+    await daysPass(5);
+    expect(await closeOverdue()).toBe(0);
+    await expect(closePolitely(maya.id, alex.id, 0)).rejects.toBeInstanceOf(ClosureError);
+    await expect(markBusy(maya.id, alex.id)).rejects.toBeInstanceOf(ClosureError);
+    expect(pushes).toEqual([]);
   });
 
   it("only accepts real push services, and moves a device to whoever signs in on it", async () => {

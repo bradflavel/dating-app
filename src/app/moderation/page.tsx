@@ -157,7 +157,6 @@ function ReportCard({ report: r }: { report: QueueItem }) {
 
       <form className="flex flex-col gap-2">
         <input type="hidden" name="reportId" value={r.id} />
-        <input type="hidden" name="reportedId" value={r.reportedId} />
         <label htmlFor={`note-${r.id}`} className="text-label-s text-fg-muted font-semibold">
           Note (kept with the decision)
         </label>

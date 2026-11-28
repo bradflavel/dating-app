@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { busyExtensions, matches, messages, turnReminders } from "@/db/schema";
+import { suspended } from "@/safety/sql";
 import { notifyReminder } from "@/notify/events";
 import { REMIND_AFTER_DAYS } from "./options";
 
@@ -24,6 +25,7 @@ export async function sendReminders(): Promise<number> {
       )
       select l.id, l.user_a, l.user_b, l.sender_id from last l
       where l.created_at < now() - make_interval(days => ${REMIND_AFTER_DAYS})
+        and not ${suspended(sql`l.user_a`)} and not ${suspended(sql`l.user_b`)}
         and not exists (
           select 1 from ${turnReminders} r
           where r.user_a = l.user_a and r.user_b = l.user_b and r.message_id = l.id)

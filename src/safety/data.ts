@@ -1,4 +1,5 @@
 import "server-only";
+import { withoutInvisible } from "@/text/clean";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, type Tx } from "@/db/client";
 import {
@@ -154,7 +155,7 @@ export type ReportInput = { reason: ReportReason; details: string };
 
 /** Checks a report's details. Returns an error message, or null if it's fine. */
 export function reportProblem(input: ReportInput): string | null {
-  const details = input.details.trim();
+  const details = withoutInvisible(input.details).trim();
   if (details.length > MAX_REPORT_DETAILS) {
     return `Keep the details under ${MAX_REPORT_DETAILS} characters.`;
   }
@@ -221,7 +222,7 @@ export async function reportPerson(
         reporterId: viewer.id,
         reportedId: otherId,
         reason: input.reason,
-        details: input.details.trim(),
+        details: withoutInvisible(input.details).trim(),
         profile,
       })
       .onConflictDoNothing()

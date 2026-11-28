@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/session";
+import { consumeRateLimit } from "@/rate-limit";
 import {
   nextOnboardingStep,
   saveAbout,
@@ -40,6 +41,25 @@ const number = (fd: FormData, key: string) => {
   return v === "" ? Number.NaN : Number(v);
 };
 
+/**
+ * Profile edits are limited (ADR 0031). Location most of all: moving it again and again
+ * is how someone would try to measure where another person lives. Real people move a few
+ * times a day at most.
+ */
+const PROFILE_EDITS_PER_HOUR = 30;
+const LOCATION_CHANGES_PER_DAY = 6;
+
+async function tooMany(userId: string, what: "profile" | "location"): Promise<FormState | null> {
+  const result =
+    what === "location"
+      ? await consumeRateLimit(`location:${userId}`, LOCATION_CHANGES_PER_DAY, 86_400)
+      : await consumeRateLimit(`profile:${userId}`, PROFILE_EDITS_PER_HOUR, 3600);
+  if (result.allowed) return null;
+  return what === "location"
+    ? { errors: { location: "You've updated your location a lot today. Try again tomorrow." } }
+    : { errors: { form: "You've made a lot of changes recently. Try again later." } };
+}
+
 async function goToNextStep(userId: string): Promise<never> {
   const next = await nextOnboardingStep(userId);
   redirect(next ? `/onboarding/${next}` : "/home");
@@ -54,6 +74,8 @@ export async function submitAbout(_: FormState, fd: FormData): Promise<FormState
     showMe: text(fd, "showMe"),
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const slow = await tooMany(user.id, "profile");
+  if (slow) return slow;
   await saveAbout(user.id, parsed.data);
   return goToNextStep(user.id);
 }
@@ -64,6 +86,8 @@ export async function submitInterests(_: FormState, fd: FormData): Promise<FormS
     interestIds: fd.getAll("interest").map((v) => Number(v)),
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const slow = await tooMany(user.id, "profile");
+  if (slow) return slow;
   try {
     await saveInterests(user.id, parsed.data.interestIds);
   } catch (error) {
@@ -90,6 +114,8 @@ export async function submitLifestyle(_: FormState, fd: FormData): Promise<FormS
     showValuesOnProfile: fd.get("showValuesOnProfile") === "on",
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const slow = await tooMany(user.id, "profile");
+  if (slow) return slow;
   await saveLifestyle(user.id, parsed.data);
   return goToNextStep(user.id);
 }
@@ -103,6 +129,8 @@ export async function submitLocation(_: FormState, fd: FormData): Promise<FormSt
   if (!parsed.success) {
     return { errors: { location: "We couldn't read your location. Please try again" } };
   }
+  const slow = await tooMany(user.id, "location");
+  if (slow) return slow;
   await saveLocation(user.id, parsed.data);
   return goToNextStep(user.id);
 }

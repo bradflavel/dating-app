@@ -10,7 +10,8 @@ import { after } from "next/server";
 export async function deliver(task: () => Promise<void>): Promise<void> {
   const safe = () =>
     task().catch((error: unknown) =>
-      console.error("Notification failed:", error instanceof Error ? error.message : error),
+      // The name only: a database error's message would include ids and query values.
+      console.error("Notification failed:", error instanceof Error ? error.name : "unknown"),
     );
   try {
     after(safe);

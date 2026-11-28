@@ -45,7 +45,7 @@ export function MoreFilters({
               <h2 className="text-label-s text-fg-muted font-semibold">{label}</h2>
               <p className="text-body-s text-fg-subtle">
                 {SENSITIVE_FILTER_FIELDS.includes(field)
-                  ? "To filter on this, add your own answer (with consent) on your profile."
+                  ? "To filter on this, show your own answer on your profile. Hidden answers are never used for matching."
                   : "To filter on this, add your own answer on your profile."}{" "}
                 <Link
                   href={field === "interests" ? "/onboarding/interests" : "/onboarding/lifestyle"}
