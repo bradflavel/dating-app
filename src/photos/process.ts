@@ -15,8 +15,12 @@ import { MAX_UPLOAD_BYTES, MIN_DIMENSION, VARIANTS, type PhotoVariant } from "./
 export class PhotoRejectedError extends Error {}
 
 const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp"]);
-/** Refuse decompression bombs: a tiny file that decodes to an enormous image. */
-const MAX_INPUT_PIXELS = 50_000_000;
+/**
+ * Refuse decompression bombs: a small file that decodes to an enormous image. Browsers
+ * shrink photos to about 2048 px (~4 MP) before upload, so 25 MP leaves room for a phone
+ * photo sent as-is while keeping a decode to about 100 MB.
+ */
+const MAX_INPUT_PIXELS = 25_000_000;
 
 export type ProcessedPhoto = {
   width: number;
@@ -53,16 +57,16 @@ export async function processPhoto(input: Uint8Array): Promise<ProcessedPhoto> {
   }
 
   try {
-    const entries = await Promise.all(
-      (Object.entries(VARIANTS) as [PhotoVariant, number][]).map(async ([variant, size]) => {
-        const file = await image()
-          .rotate()
-          .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
-          .webp({ quality: 82 })
-          .toBuffer();
-        return [variant, file] as const;
-      }),
-    );
+    // One size at a time, so a large photo is only decoded once at any moment.
+    const entries: (readonly [PhotoVariant, Buffer])[] = [];
+    for (const [variant, size] of Object.entries(VARIANTS) as [PhotoVariant, number][]) {
+      const file = await image()
+        .rotate()
+        .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82 })
+        .toBuffer();
+      entries.push([variant, file] as const);
+    }
     const files = Object.fromEntries(entries) as Record<PhotoVariant, Buffer>;
     const large = await sharp(files.large).metadata();
     return { width: large.width, height: large.height, files };
