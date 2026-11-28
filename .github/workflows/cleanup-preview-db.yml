@@ -1,0 +1,50 @@
+name: Delete preview database
+
+# Each preview deployment gets its own Neon database branch, named preview/<git branch>.
+# Neon only deletes it when the branch's Vercel deployments are deleted, and the free plan
+# allows 10 branches, so this deletes it as soon as the pull request is closed (merged or
+# not). Merged Git branches themselves are kept. See ADR 0016 (update of 2026-11-28).
+#
+# Needs, in the repository's Actions settings:
+#   - secret NEON_API_KEY: a Neon API key (Neon console → Account settings → API keys)
+#   - variable NEON_PROJECT_ID: the project's id (Neon console → Settings → General)
+# Without them the job explains what's missing and stops, without failing.
+
+on:
+  pull_request:
+    types: [closed]
+
+# Talks only to Neon's API; needs nothing from GitHub.
+permissions: {}
+
+jobs:
+  delete:
+    name: Delete this pull request's preview database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete the Neon branch
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          # Passed as data, never interpolated into the script, since branch names come
+          # from whoever opened the pull request.
+          GIT_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NEON_API_KEY:-}" ] || [ -z "${NEON_PROJECT_ID:-}" ]; then
+            echo "::notice::NEON_API_KEY or NEON_PROJECT_ID isn't set, so the preview database wasn't deleted."
+            exit 0
+          fi
+          name="preview/${GIT_BRANCH}"
+          api="https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches"
+          auth="Authorization: Bearer ${NEON_API_KEY}"
+
+          id=$(curl -fsS -H "$auth" "$api" \
+            | jq -r --arg name "$name" '.branches[] | select(.name == $name and (.default | not)) | .id')
+          if [ -z "$id" ]; then
+            echo "No preview database called $name; nothing to delete."
+            exit 0
+          fi
+          curl -fsS -X DELETE -H "$auth" "$api/$id" > /dev/null
+          echo "Deleted the preview database $name."
