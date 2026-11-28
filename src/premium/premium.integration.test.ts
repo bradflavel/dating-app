@@ -59,6 +59,8 @@ describe.skipIf(!adminUrl)("Premium (real Postgres, fake Stripe)", () => {
       createCheckout: async () => ({ url: "https://checkout.stripe.com/test" }),
       createPortal: async () => ({ url: "https://billing.stripe.com/test" }),
       price: async () => ({ unit_amount: 999, currency: "aud" }) as Stripe.Price,
+      cancelSubscription: async () => ({}),
+      deleteCustomer: async () => ({}),
     });
   });
 
