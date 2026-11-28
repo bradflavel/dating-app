@@ -1,7 +1,7 @@
 import "server-only";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { del, get, put } from "@vercel/blob";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve } from "node:path";
+import { del, get, list, put } from "@vercel/blob";
 
 /**
  * Where photo files live (ADR 0019). Production uses a private Vercel Blob store, so a
@@ -16,7 +16,11 @@ export interface PhotoStorage {
   /** The file's bytes, or null if it doesn't exist. */
   get(pathname: string): Promise<{ body: ReadableStream<Uint8Array>; contentType: string } | null>;
   delete(pathnames: string[]): Promise<void>;
+  /** Every stored file, for the clean-up of files no record points to (ADR 0032). */
+  list(): AsyncIterable<StoredFile>;
 }
+
+export type StoredFile = { pathname: string; uploadedAt: Date };
 
 const vercelBlob: PhotoStorage = {
   async put(pathname, body, contentType) {
@@ -34,6 +38,14 @@ const vercelBlob: PhotoStorage = {
   },
   async delete(pathnames) {
     if (pathnames.length > 0) await del(pathnames);
+  },
+  async *list() {
+    let cursor: string | undefined;
+    do {
+      const page = await list({ cursor, limit: 1000 });
+      for (const blob of page.blobs) yield { pathname: blob.pathname, uploadedAt: blob.uploadedAt };
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
   },
 };
 
@@ -66,17 +78,31 @@ function folderStorage(root: string): PhotoStorage {
     async delete(pathnames) {
       await Promise.all(pathnames.map((p) => rm(fileFor(p), { force: true })));
     },
+    async *list() {
+      const entries = await readdir(base, { recursive: true, withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const file = join(entry.parentPath, entry.name);
+        yield { pathname: relative(base, file), uploadedAt: (await stat(file)).mtime };
+      }
+    },
   };
 }
 
-/** In-memory storage for unit and integration tests. */
-export function memoryStorage(): PhotoStorage & { files: Map<string, Buffer> } {
+/** In-memory storage for unit and integration tests. `uploaded` can be changed to age files. */
+export function memoryStorage(): PhotoStorage & {
+  files: Map<string, Buffer>;
+  uploaded: Map<string, Date>;
+} {
   const files = new Map<string, Buffer>();
+  const uploaded = new Map<string, Date>();
   return {
     files,
+    uploaded,
     async put(pathname, body) {
       if (files.has(pathname)) throw new Error(`${pathname} already exists`);
       files.set(pathname, body);
+      uploaded.set(pathname, new Date());
     },
     async get(pathname) {
       const file = files.get(pathname);
@@ -84,7 +110,15 @@ export function memoryStorage(): PhotoStorage & { files: Map<string, Buffer> } {
       return { body: new Blob([new Uint8Array(file)]).stream(), contentType: "image/webp" };
     },
     async delete(pathnames) {
-      for (const p of pathnames) files.delete(p);
+      for (const p of pathnames) {
+        files.delete(p);
+        uploaded.delete(p);
+      }
+    },
+    async *list() {
+      for (const pathname of [...files.keys()]) {
+        yield { pathname, uploadedAt: uploaded.get(pathname) ?? new Date() };
+      }
     },
   };
 }
@@ -109,6 +143,14 @@ export function previewSafe(inner: PhotoStorage, prefix = PREVIEW_PREFIX): Photo
       return (await inner.get(prefix + pathname)) ?? inner.get(pathname);
     },
     delete: (pathnames) => inner.delete(pathnames.map((p) => prefix + p)),
+    // Only the preview's own files, named as the preview sees them.
+    async *list() {
+      for await (const file of inner.list()) {
+        if (file.pathname.startsWith(prefix)) {
+          yield { ...file, pathname: file.pathname.slice(prefix.length) };
+        }
+      }
+    },
   };
 }
 

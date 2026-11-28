@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { dismiss, lift, suspend } from "@/moderation/actions";
 import { requireModerator } from "@/moderation/access";
 import { listOpenReports, listSuspended, type QueueItem } from "@/moderation/data";
+import { recentRuns } from "@/ops/jobs";
 import { REPORT_REASONS } from "@/safety/options";
 
 export const metadata: Metadata = { title: "Moderation", robots: { index: false } };
@@ -32,7 +33,11 @@ export default function ModerationPage() {
 
 async function Queue() {
   await requireModerator();
-  const [open, suspended] = await Promise.all([listOpenReports(), listSuspended()]);
+  const [open, suspended, runs] = await Promise.all([
+    listOpenReports(),
+    listSuspended(),
+    recentRuns(),
+  ]);
 
   return (
     <>
@@ -80,6 +85,7 @@ async function Queue() {
           </ul>
         )}
       </section>
+      <JobRuns runs={runs} />
     </>
   );
 }
@@ -182,5 +188,49 @@ function ReportCard({ report: r }: { report: QueueItem }) {
         </div>
       </form>
     </article>
+  );
+}
+
+const when = new Intl.DateTimeFormat("en-AU", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Australia/Sydney",
+});
+
+/** What the daily job did recently (ADR 0032), since logs only last an hour. */
+function JobRuns({ runs }: { runs: Awaited<ReturnType<typeof recentRuns>> }) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="runs-heading">
+      <h2 id="runs-heading" className="text-heading-s text-fg font-semibold">
+        Daily job
+      </h2>
+      {runs.length === 0 ? (
+        <p className="text-body-s text-fg-muted">No runs recorded yet.</p>
+      ) : (
+        <ul className="bg-surface border-border divide-border divide-y rounded-xl border">
+          {runs.map((run) => (
+            <li key={run.id} className="flex flex-col gap-1 px-4 py-3">
+              <span className="text-body-s text-fg font-semibold">
+                {when.format(run.startedAt)} ·{" "}
+                {run.ok === null ? (
+                  <span className="text-fg-muted">running or stopped</span>
+                ) : run.ok ? (
+                  <span className="text-fg-brand">worked</span>
+                ) : (
+                  <span className="text-fg-danger">failed ({run.error})</span>
+                )}
+              </span>
+              {run.summary && (
+                <span className="text-caption text-fg-muted">
+                  {Object.entries(run.summary)
+                    .map(([key, value]) => `${key} ${value}`)
+                    .join(" · ")}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

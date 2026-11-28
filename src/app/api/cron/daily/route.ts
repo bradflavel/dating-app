@@ -4,12 +4,15 @@ import { sendReminders } from "@/chat/reminders";
 import { billingConfigured } from "@/env";
 import { sendSearchAlerts } from "@/premium/searches";
 import { refreshLapsed } from "@/premium/sync";
+import { forgetOldRuns, recordRun } from "@/ops/jobs";
+import { deleteOldReports, deleteOrphanedPhotoFiles } from "@/ops/retention";
 
 /**
  * The daily job (vercel.json). It closes chats nobody has opened since they went overdue
  * (ADR 0025), sends day-3 reminders (ADR 0026), and re-reads from Stripe any Premium
  * subscription whose paid period has passed, in case a webhook was missed (ADR 0028),
- * then sends saved-search alerts (ADR 0030).
+ * sends saved-search alerts (ADR 0030), then deletes data past its retention period
+ * and photo files nothing points to (ADR 0032). Each run is recorded for moderators.
  * Chats also close as soon as either person opens their chats, so a late or missed run
  * changes nothing but timing. It runs in the morning in Sydney, so reminders don't
  * arrive in the middle of the night.
@@ -27,9 +30,16 @@ export async function GET(request: Request) {
   const ok = Boolean(secret) && a.length === b.length && timingSafeEqual(a, b);
   if (!ok) return new Response("Unauthorized", { status: 401 });
 
-  const closed = await closeOverdue();
-  const reminded = await sendReminders();
-  const premiumChecked = billingConfigured() ? await refreshLapsed() : 0;
-  const searchAlerts = await sendSearchAlerts();
-  return Response.json({ closed, reminded, premiumChecked, searchAlerts });
+  const summary = await recordRun("daily", async () => ({
+    closed: await closeOverdue(),
+    reminded: await sendReminders(),
+    premiumChecked: billingConfigured() ? await refreshLapsed() : 0,
+    searchAlerts: await sendSearchAlerts(),
+    reportsDeleted: await deleteOldReports(),
+    // Only production sees the whole photo store; a preview only sees its own files.
+    photoFilesDeleted:
+      process.env.VERCEL_ENV === "production" ? await deleteOrphanedPhotoFiles() : 0,
+    runsForgotten: await forgetOldRuns(),
+  }));
+  return Response.json(summary);
 }
