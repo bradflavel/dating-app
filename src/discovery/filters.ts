@@ -37,8 +37,9 @@ async function ownAnswers(db: Tx | ReturnType<typeof getDb>, userId: string) {
     smoking: answered(p.smoking),
     kids: answered(p.kids),
     body_type: answered(p.bodyType),
-    religion: answered(p.religion),
-    politics: answered(p.politics),
+    // Only when shown on your profile (ADR 0031): hidden answers aren't used for matching.
+    religion: p.showValuesOnProfile && answered(p.religion),
+    politics: p.showValuesOnProfile && answered(p.politics),
   };
   return { canFilter, myInterests: mine.map((i) => ({ value: String(i.id), label: i.label })) };
 }

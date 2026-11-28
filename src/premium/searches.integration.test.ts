@@ -3,10 +3,18 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/db/client";
-import { photos, premiumSubscriptions, profiles, searchAlerts, users } from "@/db/schema";
+import {
+  photos,
+  premiumSubscriptions,
+  profiles,
+  savedSearches,
+  searchAlerts,
+  users,
+} from "@/db/schema";
 import { getFilters, saveFilters, type Viewer } from "@/discovery/data";
 import { getFilterSettings, saveFilterSettings } from "@/discovery/filters";
 import { resetServerEnvForTests } from "@/env";
+import { saveLifestyle } from "@/profile/data";
 import type { Gender } from "@/profile/options";
 import { saveSubscription } from "@/push/data";
 import { setPushSenderForTests } from "@/push/server";
@@ -127,6 +135,34 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
     const [search] = await listSavedSearches(alex.id);
     expect(await useSavedSearch(alex.id, search.id)).toEqual({ skipped: 1 });
     expect((await getFilterSettings(alex.id)).settings.drinking).toBeUndefined();
+  });
+
+  it("drops values preferences from saved searches when someone stops showing their values", async () => {
+    const alex = await person("man", "Alex");
+    await givePremium(alex.id);
+    await getDb()
+      .update(profiles)
+      .set({ religion: "spiritual", showValuesOnProfile: true })
+      .where(eq(profiles.userId, alex.id));
+    await saveFilterSettings(alex.id, [
+      drinkingFilter,
+      { field: "religion", values: ["spiritual"], dealbreaker: false },
+    ]);
+    await saveCurrentSearch(alex.id, "Mine");
+    await saveLifestyle(alex.id, {
+      personality: null,
+      drinking: "socially",
+      smoking: null,
+      kids: null,
+      bodyType: null,
+      heightCm: null,
+      religion: null,
+      politics: null,
+      valuesConsent: false,
+      showValuesOnProfile: false,
+    });
+    const [row] = await getDb().select({ filters: savedSearches.filters }).from(savedSearches);
+    expect(row.filters.settings.map((s) => s.field)).toEqual(["drinking"]);
   });
 
   it("keeps up to five, updates by name, and only you can use or delete yours", async () => {

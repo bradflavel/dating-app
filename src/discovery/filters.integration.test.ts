@@ -184,7 +184,8 @@ describe.skipIf(!adminUrl)("deeper filters (real Postgres)", () => {
       religion: "spiritual",
       politics: null,
       valuesConsent: true,
-      showValuesOnProfile: false,
+      // Filtering on religion needs your own to be shown (ADR 0031).
+      showValuesOnProfile: true,
       ...over,
     });
     await saveLifestyle(me.id, lifestyle({}));
@@ -194,8 +195,13 @@ describe.skipIf(!adminUrl)("deeper filters (real Postgres)", () => {
     ]);
     expect((await getFilterSettings(me.id)).settings.religion?.dealbreaker).toBe(true);
 
-    await saveLifestyle(me.id, lifestyle({ religion: null, valuesConsent: false }));
+    // Hiding your values again removes your filters on other people's.
+    await saveLifestyle(me.id, lifestyle({ showValuesOnProfile: false }));
     let fields = (await getDb().select().from(discoveryFilters)).map((f) => f.field);
+    expect(fields).toEqual(["drinking"]);
+
+    await saveLifestyle(me.id, lifestyle({ religion: null, valuesConsent: false }));
+    fields = (await getDb().select().from(discoveryFilters)).map((f) => f.field);
     expect(fields).toEqual(["drinking"]);
 
     await saveLifestyle(me.id, lifestyle({ drinking: null, religion: null, valuesConsent: false }));
@@ -229,7 +235,12 @@ describe.skipIf(!adminUrl)("deeper filters (real Postgres)", () => {
   });
 
   it("explains matches on the profile, without naming hidden religion or politics", async () => {
-    const me = await person("man", { smoking: "never", kids: "wants", religion: "spiritual" });
+    const me = await person("man", {
+      smoking: "never",
+      kids: "wants",
+      religion: "spiritual",
+      showValues: true,
+    });
     const hides = await person("woman", { smoking: "never", kids: "wants", religion: "spiritual" });
     const shows = await person("woman", {
       smoking: "never",
@@ -247,6 +258,21 @@ describe.skipIf(!adminUrl)("deeper filters (real Postgres)", () => {
       "Wants kids",
     ]);
     expect((await getVisibleProfile(me, shows.id))?.matchesYourFilters).toContain("Spiritual");
+  });
+
+  it("never matches a hidden religion, and only lets people who show theirs filter on it", async () => {
+    const hider = await person("man", { religion: "spiritual" });
+    await expect(
+      saveFilterSettings(hider.id, [set("religion", ["spiritual"], true)]),
+    ).rejects.toBeInstanceOf(FilterNotAllowedError);
+
+    const seeker = await person("man", { religion: "spiritual", showValues: true });
+    const hidden = await person("woman", { religion: "spiritual" });
+    const shown = await person("woman", { religion: "spiritual", showValues: true });
+    await saveFilterSettings(seeker.id, [set("religion", ["spiritual"], true)]);
+    // A dealbreaker only ever finds people who show the answer, so it reveals nothing hidden.
+    expect(await isVisibleTo(seeker, hidden.id)).toBe(false);
+    expect(await isVisibleTo(seeker, shown.id)).toBe(true);
   });
 
   it("stays mutual for every pair once filters are involved", async () => {

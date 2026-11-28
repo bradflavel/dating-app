@@ -148,8 +148,10 @@ export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editi
 
         <div className="bg-surface border-border flex flex-col gap-4 rounded-lg border p-4">
           <p className="text-body-s text-fg">
-            Religion and politics are sensitive. They&apos;re only used for matching and filters,
-            and you can remove them at any time by unticking the box below.
+            Religion and politics are sensitive. They&apos;re only used for matching if you show
+            them on your profile, so nobody can work out a hidden answer by filtering. Showing yours
+            also lets you filter on other people&apos;s. You can remove them at any time by
+            unticking the box below.
           </p>
           <label className="flex items-start gap-3">
             <input
@@ -163,7 +165,7 @@ export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editi
               className="accent-brand mt-1 size-5 shrink-0"
             />
             <span className="text-body-m text-fg">
-              I agree to my religion and political views being stored and used for matching
+              I agree to my religion and political views being stored
             </span>
           </label>
           {e.valuesConsent && (
@@ -181,7 +183,7 @@ export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editi
               className="accent-brand mt-1 size-5 shrink-0"
             />
             <span className={`text-body-m ${valuesConsent ? "text-fg" : "text-fg-subtle"}`}>
-              Show them on my profile
+              Show them on my profile and use them for matching
             </span>
           </label>
         </div>
