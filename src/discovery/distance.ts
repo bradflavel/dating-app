@@ -1,7 +1,8 @@
 /**
- * What people are told about distance (ADR 0020). Locations are already rounded to ~1 km
- * when stored (ADR 0018); on top of that, only a coarse bucket ever leaves the server, so
- * repeated searches from faked positions can't be combined to pinpoint someone.
+ * What people are told about distance (ADR 0020). Only a coarse label ever leaves the
+ * server. The labels alone don't stop someone measuring from many faked positions; what
+ * does is the private offset on every stored location and the limit on location changes
+ * (ADR 0031).
  */
 export function distanceLabel(meters: number): string {
   const km = meters / 1000;

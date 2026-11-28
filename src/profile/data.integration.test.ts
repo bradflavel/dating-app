@@ -17,6 +17,7 @@ import {
   saveInterests,
   saveLifestyle,
   saveLocation,
+  storedPosition,
   UnknownInterestError,
 } from "./data";
 import type { LifestyleInput } from "./validation";
@@ -210,15 +211,16 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
       expect(coarsen(170.50281)).toBe(170.5);
     });
 
-    it("stores only the coarse position, as a WGS 84 point", async () => {
+    it("stores only the shifted, coarse position, as a WGS 84 point (ADR 0031)", async () => {
       const userId = await newUser();
       await startProfile(userId);
       await saveLocation(userId, { latitude: -45.878841, longitude: 170.502812 });
+      const expected = storedPosition(userId, -45.878841, 170.502812);
       const { rows } = await getDb().execute<{ lat: number; lng: number; srid: number }>(
         sql`select ST_Y(location) as lat, ST_X(location) as lng, ST_SRID(location) as srid
             from profiles where user_id = ${userId}`,
       );
-      expect(rows[0]).toEqual({ lat: -45.88, lng: 170.5, srid: 4326 });
+      expect(rows[0]).toEqual({ lat: expected.lat, lng: expected.lng, srid: 4326 });
     });
   });
 
