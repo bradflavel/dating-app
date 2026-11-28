@@ -61,3 +61,9 @@ Constraints:
 The Neon connection in Vercel was missing its "Create database branch for deployment: Preview" option. With it switched on (and the variable prefix kept as `DATABASE`), each preview deployment now gets its own Neon branch. The build log proves it: since this update, the migration script prints the database endpoint each deploy uses, and a preview showed a different endpoint from production's. `PREVIEW_DATABASE_BRANCHING=true` is now set for Preview, so previews apply their own migrations, and branches with database changes can be tested before merging.
 
 One thing remains before a real launch: a preview branch starts as a copy of production's data. That's fine while I'm the only real user, but previews should start from a schema-only or anonymised copy before anyone else signs up.
+
+## Update (2026-11-28): preview branches must be cleaned up
+
+The Neon integration creates a database branch for every Git branch that gets a preview, and doesn't delete it until the Git branch is deleted. I keep merged Git branches, so preview database branches piled up: one per feature branch since 4b, plus production's, reaching the free plan's limit of 10. The next preview (6c) then failed before building, with only "Resource provisioning failed".
+
+From now on, after a feature branch is merged, I delete its preview database branch in Neon (the Git branch stays). Before a real launch, this should be automated: either delete preview branches when their pull request merges, or move to a plan with more branches.
