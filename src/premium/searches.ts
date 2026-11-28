@@ -46,20 +46,62 @@ const storedSchema = z.object({
   settings: filterSettingsSchema,
 });
 
+/** The same filters always give the same key, whatever order they were saved in. */
+function filtersKey(f: z.infer<typeof storedSchema>): string {
+  const settings = f.settings
+    .filter((s) => s.values.length > 0)
+    .map((s) => ({ ...s, values: [...new Set(s.values)].sort() }))
+    .sort((a, b) => a.field.localeCompare(b.field));
+  return JSON.stringify([
+    f.showMe,
+    f.ageMin,
+    f.ageMax,
+    f.maxDistanceKm,
+    f.hideLiked,
+    f.showPassed,
+    settings,
+  ]);
+}
+
+/** Someone's saved searches. `inUse` marks the ones that match the filters Discover uses now. */
 export async function listSavedSearches(userId: string) {
-  const rows = await getDb()
-    .select({ id: savedSearches.id, name: savedSearches.name, filters: savedSearches.filters })
-    .from(savedSearches)
-    .where(eq(savedSearches.userId, userId))
-    .orderBy(asc(savedSearches.createdAt));
+  const [rows, current] = await Promise.all([
+    getDb()
+      .select({ id: savedSearches.id, name: savedSearches.name, filters: savedSearches.filters })
+      .from(savedSearches)
+      .where(eq(savedSearches.userId, userId))
+      .orderBy(asc(savedSearches.createdAt)),
+    currentFilters(userId),
+  ]);
+  const parsedCurrent = current ? storedSchema.safeParse(current) : null;
+  const currentKey = parsedCurrent?.success ? filtersKey(parsedCurrent.data) : null;
   return rows.map((r) => {
     const f = storedSchema.safeParse(r.filters);
     return {
       id: r.id,
       name: r.name,
       summary: f.success ? summary(f.data) : "Can't be used any more",
+      inUse: f.success && filtersKey(f.data) === currentKey,
     };
   });
+}
+
+/** The filters Discover uses now, in the same shape a saved search keeps them. */
+async function currentFilters(userId: string) {
+  const [filters, { settings }] = await Promise.all([
+    getFilters(userId),
+    getFilterSettings(userId),
+  ]);
+  if (!filters) return null;
+  return {
+    showMe: showMeFor(filters.interestedIn) ?? "everyone",
+    ageMin: filters.ageMin,
+    ageMax: filters.ageMax,
+    maxDistanceKm: filters.maxDistanceKm,
+    hideLiked: filters.hideLiked,
+    showPassed: filters.showPassed,
+    settings: Object.values(settings).filter((s) => s !== undefined),
+  };
 }
 
 function summary(f: z.infer<typeof storedSchema>): string {
@@ -67,7 +109,7 @@ function summary(f: z.infer<typeof storedSchema>): string {
   const showMe = SHOW_ME.find((o) => o.value === f.showMe)?.label ?? "Everyone";
   return [
     `${showMe} ${f.ageMin}–${f.ageMax}`,
-    `≤ ${f.maxDistanceKm} km`,
+    `≤\u00a0${f.maxDistanceKm}\u00a0km`,
     more > 0 && `+${more} filters`,
   ]
     .filter(Boolean)
@@ -80,20 +122,8 @@ export async function saveCurrentSearch(userId: string, rawName: string): Promis
   const name = nameSchema.safeParse(rawName);
   if (!name.success) throw new SearchError(name.error.issues[0].message);
 
-  const [filters, { settings }] = await Promise.all([
-    getFilters(userId),
-    getFilterSettings(userId),
-  ]);
-  if (!filters) throw new SearchError("Set up your profile first.");
-  const snapshot = {
-    showMe: showMeFor(filters.interestedIn) ?? "everyone",
-    ageMin: filters.ageMin,
-    ageMax: filters.ageMax,
-    maxDistanceKm: filters.maxDistanceKm,
-    hideLiked: filters.hideLiked,
-    showPassed: filters.showPassed,
-    settings: Object.values(settings).filter((s) => s !== undefined),
-  };
+  const snapshot = await currentFilters(userId);
+  if (!snapshot) throw new SearchError("Set up your profile first.");
 
   await getDb().transaction(async (tx) => {
     // One at a time per person, so the limit can't be raced past.

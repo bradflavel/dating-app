@@ -104,13 +104,15 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
     await givePremium(alex.id);
     await saveCurrentSearch(alex.id, "Weekends");
     expect(await listSavedSearches(alex.id)).toMatchObject([
-      { name: "Weekends", summary: "Women 25–35 · ≤ 50 km · +1 filters" },
+      { name: "Weekends", summary: "Women 25–35 · ≤\u00a050\u00a0km · +1 filters", inUse: true },
     ]);
 
     await saveFilters(alex.id, { showMe: "everyone", ageMin: 40, ageMax: 60, maxDistanceKm: 100 });
     await saveFilterSettings(alex.id, []);
     const [search] = await listSavedSearches(alex.id);
+    expect(search.inUse).toBe(false);
     expect(await useSavedSearch(alex.id, search.id)).toEqual({ skipped: 0 });
+    expect((await listSavedSearches(alex.id))[0].inUse).toBe(true);
     expect(await getFilters(alex.id)).toMatchObject({ ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
     expect((await getFilterSettings(alex.id)).settings.drinking?.values).toEqual(["never"]);
   });

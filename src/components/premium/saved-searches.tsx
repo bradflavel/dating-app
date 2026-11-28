@@ -1,8 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
+import { CheckIcon } from "@/components/icons";
 import { applySearch, removeSearch, saveSearch, toggleAlerts } from "@/premium/actions";
 
-type Search = { id: string; name: string; summary: string };
+type Search = { id: string; name: string; summary: string; inUse: boolean };
 type Result = { error?: string; message?: string };
 
 /** Saved searches and the new-people alert (ADR 0030). */
@@ -73,26 +74,42 @@ export function SavedSearches({
         <h2 id="saved-heading" className="text-heading-s text-fg font-semibold">
           Your searches
         </h2>
+        {searches.length > 0 && !searches.some((s) => s.inUse) && (
+          <p className="text-body-s text-fg-muted">
+            Your filters have changed since you saved these, so none is in use right now.
+          </p>
+        )}
         {searches.length === 0 ? (
           <p className="text-body-s text-fg-muted">
             Nothing saved yet. Set your filters, then save them here to switch back in one tap.
           </p>
         ) : (
-          <ul className="bg-surface border-border divide-border divide-y rounded-xl border">
+          <ul className="bg-surface border-border divide-border divide-y overflow-hidden rounded-xl border">
             {searches.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-5 py-4">
+              <li
+                key={s.id}
+                aria-current={s.inUse ? "true" : undefined}
+                className={`flex items-center gap-3 px-5 py-4 ${s.inUse ? "bg-brand-subtle" : ""}`}
+              >
                 <span className="min-w-0 flex-1">
                   <span className="text-body-m text-fg block font-semibold">{s.name}</span>
                   <span className="text-body-s text-fg-muted">{s.summary}</span>
                 </span>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run(() => applySearch(s.id))}
-                  className="bg-brand text-on-brand rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                >
-                  Use
-                </button>
+                {s.inUse ? (
+                  <span className="text-fg-brand flex items-center gap-1 px-2 text-sm font-semibold">
+                    <CheckIcon size={16} />
+                    In use
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run(() => applySearch(s.id))}
+                    className="bg-brand text-on-brand rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                  >
+                    Use
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={pending}
