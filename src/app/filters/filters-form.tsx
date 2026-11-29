@@ -7,7 +7,6 @@ import { submitFilters } from "@/discovery/actions";
 import { AGE_FILTER, DISTANCE_STEPS_KM } from "@/discovery/options";
 import type { FilterField } from "@/discovery/filter-fields";
 import type { FormState } from "@/profile/actions";
-import { SHOW_ME } from "@/profile/options";
 import { MoreFilters, type FilterState } from "./more-filters";
 
 type Defaults = {
@@ -15,6 +14,7 @@ type Defaults = {
   ageMin: number;
   ageMax: number;
   maxDistanceKm: number;
+  respectPreferences: boolean;
   hideLiked: boolean;
   showPassed: boolean;
 };
@@ -27,9 +27,12 @@ const DISTANCES = DISTANCE_STEPS_KM.map((d) => ({ value: String(d), label: `${d}
 
 export function FiltersForm({
   defaults,
+  showMeChoices,
   more,
 }: {
   defaults: Defaults;
+  /** Only the choices within the person's preferences (ADR 0037). */
+  showMeChoices: { value: string; label: string }[];
   more: {
     initial: FilterState;
     canFilter: Record<FilterField, boolean>;
@@ -48,14 +51,24 @@ export function FiltersForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-7" noValidate>
-      <ChoiceChips
-        name="showMe"
-        legend="Show me"
-        options={SHOW_ME}
-        value={showMe}
-        onChange={setShowMe}
-        error={e.showMe}
-      />
+      {showMeChoices.length > 1 ? (
+        <ChoiceChips
+          name="showMe"
+          legend="Show me"
+          options={showMeChoices}
+          value={showMe}
+          onChange={setShowMe}
+          error={e.showMe}
+        />
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-label-s text-fg-muted font-semibold">Show me</p>
+          <p className="text-body-m text-fg">
+            {showMeChoices[0]?.label ?? "Everyone"}, from your preferences
+          </p>
+          <input type="hidden" name="showMe" value={showMe ?? ""} />
+        </div>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">Age</legend>
@@ -76,12 +89,31 @@ export function FiltersForm({
       <ChoiceChips
         name="maxDistanceKm"
         legend="Distance"
-        hint="Up to this far from you, and within their distance too."
+        hint="Up to this far from you."
         options={DISTANCES}
         value={distance}
         onChange={setDistance}
         error={e.maxDistanceKm}
       />
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-label-s text-fg-muted mb-2 font-semibold">Their preferences</legend>
+        <label className="text-body-m text-fg flex items-start gap-3">
+          <input
+            type="checkbox"
+            name="respectPreferences"
+            defaultChecked={defaults.respectPreferences}
+            className="accent-brand mt-0.5 size-5 shrink-0"
+          />
+          <span>
+            Only show people whose preferences I fit
+            <span className="text-body-s text-fg-muted block">
+              Their age range and distance. Untick to see everyone in your search. Gender always
+              works both ways: nobody is shown to people they aren&rsquo;t open to.
+            </span>
+          </span>
+        </label>
+      </fieldset>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">In your results</legend>
@@ -131,7 +163,7 @@ export function FiltersForm({
   );
 }
 
-function AgeSelect({
+export function AgeSelect({
   label,
   name,
   value,

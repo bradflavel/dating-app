@@ -23,10 +23,12 @@ export default function HowMatchingWorks() {
         in common, nearest, newest or recently active.
       </Section>
 
-      <Section title="Filters work both ways">
-        You&rsquo;ll only see someone if you fit their filters too: who they&rsquo;d like to meet,
-        their age range and their distance. So nobody is shown to people they&rsquo;d never
-        consider, and nobody gets buried by people they wouldn&rsquo;t want to hear from.
+      <Section title="Your preferences and your search">
+        Your preferences say who you&rsquo;re open to: genders, an age range and a distance. Your
+        search is what you&rsquo;re browsing right now, and you can change it as often as you like
+        without affecting who sees you. By default a search only shows people whose preferences you
+        fit too. You can untick that to look wider, but gender always works both ways: nobody is
+        ever shown to people they aren&rsquo;t open to.
       </Section>
 
       <Section title="Preferences and dealbreakers">

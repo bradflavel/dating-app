@@ -92,6 +92,9 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         )}
         <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
         <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
+        {filters && !filters.respectPreferences && (
+          <FilterChip>Beyond their preferences</FilterChip>
+        )}
         {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
         {filters?.showPassed && <FilterChip>Showing passed</FilterChip>}
         {moreFilters > 0 && (
@@ -215,8 +218,8 @@ function Empty({ tester, travellingTo }: { tester: boolean; travellingTo: string
         {travellingTo ? `Nobody near ${travellingTo} fits right now` : "Nobody fits right now"}
       </p>
       <p className="text-body-s text-fg-muted">
-        Discover only shows people who fit your filters and whose filters you fit too. Widening your
-        distance or age range usually helps.
+        Discover shows people in your search whose preferences you fit. Widening your distance or
+        age range usually helps, or untick &ldquo;Only show people whose preferences I fit&rdquo;.
       </p>
       <Link href="/filters" className="text-fg-brand text-body-m font-semibold">
         Change filters

@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon, CrownIcon } from "@/components/icons";
-import { getFilters } from "@/discovery/data";
+import { getFilters, searchChoicesFor } from "@/discovery/data";
 import { FILTER_FIELDS } from "@/discovery/filter-fields";
 import { getFilterSettings } from "@/discovery/filters";
 import { onboardingStatus } from "@/profile/guard";
-import { showMeFor } from "@/profile/options";
+import { SHOW_ME, showMeFor } from "@/profile/options";
 import { FiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Filters" };
@@ -29,10 +29,7 @@ export default function FiltersPage() {
           Saved searches
         </Link>
       </header>
-      <p className="bg-subtle text-body-s text-fg-muted rounded-lg p-4">
-        Every filter is free. Filters work both ways: you&rsquo;ll only see people whose filters you
-        fit too.
-      </p>
+      <p className="text-body-s text-fg-muted -mt-3">Every filter is free.</p>
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <Filters />
       </Suspense>
@@ -55,22 +52,45 @@ async function Filters() {
       },
     ]),
   ) as Parameters<typeof FiltersForm>[0]["more"]["initial"];
+  const choices = searchChoicesFor(filters.preferences.interestedIn);
   const defaults = {
-    showMe: showMeFor(filters.interestedIn) ?? "everyone",
+    showMe: showMeFor(filters.interestedIn) ?? choices.at(-1) ?? "everyone",
     ageMin: filters.ageMin,
     ageMax: filters.ageMax,
     maxDistanceKm: filters.maxDistanceKm,
+    respectPreferences: filters.respectPreferences,
     hideLiked: filters.hideLiked,
     showPassed: filters.showPassed,
   };
+  const p = filters.preferences;
+  const openTo =
+    SHOW_ME.find((s) => s.value === showMeFor(p.interestedIn))?.label ?? "Some genders";
   return (
-    // Keyed by the saved values. Next keeps this page alive between visits, and the form
-    // copies its defaults into state once, so fresh values must rebuild it. Without the
-    // key, reopening Filters showed the values from the previous visit.
-    <FiltersForm
-      key={JSON.stringify({ defaults, initial })}
-      defaults={defaults}
-      more={{ initial, canFilter: more.canFilter, myInterests: more.myInterests }}
-    />
+    <>
+      <Link
+        href="/preferences"
+        className="bg-subtle flex items-center justify-between gap-3 rounded-lg p-4"
+      >
+        <span className="flex flex-col gap-0.5">
+          <span className="text-label-s text-fg-muted font-semibold">Your preferences</span>
+          <span className="text-body-m text-fg">
+            {openTo} · {p.ageMin}–{p.ageMax} · up to {p.maxDistanceKm} km
+          </span>
+          <span className="text-body-s text-fg-muted">
+            Who you&rsquo;re open to, and so who sees you. Your search below only changes what you
+            see.
+          </span>
+        </span>
+        <span className="text-fg-brand text-body-s shrink-0 font-semibold">Edit</span>
+      </Link>
+      {/* Keyed by the saved values. Next keeps this page alive between visits, and the form
+          copies its defaults into state once, so fresh values must rebuild it. */}
+      <FiltersForm
+        key={JSON.stringify({ defaults, initial, choices })}
+        defaults={defaults}
+        showMeChoices={SHOW_ME.filter((s) => choices.includes(s.value))}
+        more={{ initial, canFilter: more.canFilter, myInterests: more.myInterests }}
+      />
+    </>
   );
 }

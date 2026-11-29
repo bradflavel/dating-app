@@ -54,10 +54,14 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
     person.matchesYourFilters.length > 0 &&
       `Matches what you're looking for: ${listOf(person.matchesYourFilters)}`,
     person.discoverable
-      ? `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`
+      ? `${person.distance} away, within your ${person.viewerSearchKm} km`
       : `${person.distance} away`,
     person.visiting && `${person.firstName} is visiting ${person.visiting} in travel mode`,
-    person.discoverable && `You fit ${person.firstName}'s filters too`,
+    person.fitsTheirPreferences
+      ? `You fit ${person.firstName}'s preferences too`
+      : !person.matched &&
+        !person.likedYou &&
+        `You're outside ${person.firstName}'s preferences, so they may not see you`,
   ].filter((r): r is string => Boolean(r));
 
   return (

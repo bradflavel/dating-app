@@ -115,7 +115,7 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
       { name: "Weekends", summary: "Women 25–35 · ≤\u00a050\u00a0km · +1 filters", inUse: true },
     ]);
 
-    await saveFilters(alex.id, { showMe: "everyone", ageMin: 40, ageMax: 60, maxDistanceKm: 100 });
+    await saveFilters(alex.id, { showMe: "women", ageMin: 40, ageMax: 60, maxDistanceKm: 100 });
     await saveFilterSettings(alex.id, []);
     const [search] = await listSavedSearches(alex.id);
     expect(search.inUse).toBe(false);

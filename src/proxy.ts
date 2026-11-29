@@ -23,6 +23,7 @@ export const config = {
     "/chats/:path*",
     "/chat/:path*",
     "/filters/:path*",
+    "/preferences/:path*",
     "/people/:path*",
     "/demo/:path*",
     "/report/:path*",
