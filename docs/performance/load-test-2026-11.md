@@ -67,12 +67,22 @@ The query plans showed Discover's query taking about 65 ms, plus about 1,527 ms 
 
 The list query went from 1,592 ms to 81 ms to 34 ms.
 
+### Also without the duplicate render
+
+Trying the crowd on a preview showed every signed-in page rendering twice: once for the response, and once more for partial prefetching, whose database work was thrown away. With `await connection()` before the session lookup, the second render stops there:
+
+| People browsing | Requests/s | Discover p50 / p95 | Profile p50 / p95 | Likes p50 | Chats p50 | Chat p50 | Photo p50 / p95 |
+| --------------- | ---------: | -----------------: | ----------------: | --------: | --------: | -------: | --------------: |
+| 5               |      102.9 |          179 / 273 |          75 / 134 |       111 |        64 |       75 |         51 / 99 |
+| 20              |      112.6 |          586 / 800 |         326 / 557 |       323 |       302 |      333 |       103 / 302 |
+| 50              |      111.0 |        841 / 2,274 |       402 / 2,204 |       344 |       363 |      319 |     118 / 1,811 |
+
 ## Where the time goes now
 
-Throughput stays at about 80 requests/s from 5 to 50 people, and latency grows with concurrency, so something is at capacity:
+Throughput stays at about 110 requests/s from 5 to 50 people, and latency grows with concurrency, so something is at capacity:
 
 - **The Node.js process.** During the 20-person run it used 100% of one core.
-- **Postgres.** It used about 1.6 cores across its connections, which is about 20 ms of database CPU per request.
+- **Postgres.** It used about 1.2 cores across its connections, which is about 11 ms of database CPU per request. Before the duplicate-render fix, it was 1.6 cores at 80 requests/s, about 20 ms per request.
 
 On Vercel, more function instances start as traffic grows, so the Node.js limit doesn't apply. The database is shared by every instance, so its CPU per request is the number to watch. The biggest share is Discover's three visibility queries: the list, the total, and the "Likes you" count.
 
@@ -82,6 +92,9 @@ See [ADR 0035](../adr/0035-load-test-findings.md):
 
 - JIT turned off for the database
 - an index-friendly first pass in the visibility rule
+- `connection()` before the session lookup, so pages render once
+- the Discover limit counts real visits only, at 300 an hour
+- a timing line in the logs for each Discover load
 - no separate rate limit on photos
 - a crowd of up to 20,000 people that testers can add on previews
 
