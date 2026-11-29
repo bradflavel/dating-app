@@ -1,6 +1,6 @@
 # 0020. Discover: one mutual visibility rule, coarse distance, rate limits and demo profiles
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0035](0035-load-test-findings.md) (index-friendly distance check, test crowd)
 - **Date:** 2026-11-24
 
 ## Context
