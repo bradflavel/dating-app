@@ -1,10 +1,10 @@
 /**
  * HTTP security headers applied to every response (see next.config.ts).
  *
- * A full script-level Content-Security-Policy is deliberately deferred until
- * the third-party origins (Ably, Stripe, Vercel Blob) are known. See
- * docs/roadmap.md, Phase 7. The directives below restrict framing, plugins and
- * <base> hijacking without risking breaking scripts or styles.
+ * The full Content-Security-Policy, with a nonce for scripts, is set per request by
+ * src/proxy.ts (src/config/csp.ts, ADR 0034). This shorter policy stays on every
+ * response because it's the only one on API routes and static files; where both are
+ * sent, the browser applies both.
  */
 export type SecurityHeader = { key: string; value: string };
 

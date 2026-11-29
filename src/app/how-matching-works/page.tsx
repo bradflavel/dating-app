@@ -1,13 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
 import { DISTANCE_STEPS_KM, INACTIVE_AFTER_DAYS } from "@/discovery/options";
 import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "@/likes/options";
 
 export const metadata: Metadata = { title: "How matching works" };
 
-/** The plain-English explanation ADR 0012 promises. Static, so it's prerendered. */
+/**
+ * The plain-English explanation ADR 0012 promises. Rendered per request (not prebuilt) so
+ * its scripts carry the Content Security Policy nonce (ADR 0034); it's a small page.
+ */
 export default function HowMatchingWorks() {
+  return (
+    <Suspense>
+      <Explanation />
+    </Suspense>
+  );
+}
+
+async function Explanation() {
+  await connection();
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pt-6 pb-12">
       <header className="flex items-center gap-3">
