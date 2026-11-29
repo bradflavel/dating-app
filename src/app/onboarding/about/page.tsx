@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
-import { getProfile } from "@/profile/data";
+import { birthdayChange, getProfile } from "@/profile/data";
 import { guardStep } from "@/profile/guard";
 import { showMeFor } from "@/profile/options";
 import { StepHeader } from "../step-header";
@@ -34,9 +34,23 @@ async function AboutStep() {
     gender: profile?.gender ?? null,
     showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
   };
+  const change = profile ? birthdayChange(profile) : { allowed: true, until: null };
+  const birthday = {
+    locked: !change.allowed,
+    // Only shown once someone has finished signing up and the one correction is unused.
+    until:
+      change.allowed && change.until
+        ? change.until.toLocaleDateString("en-NZ", { day: "numeric", month: "long" })
+        : null,
+  };
   return (
     // Keyed by the saved values, so the form rebuilds when they change (Next keeps the
     // page alive between visits, and the form copies its defaults into state once).
-    <AboutForm key={JSON.stringify(defaults)} editing={editing} defaults={defaults} />
+    <AboutForm
+      key={JSON.stringify(defaults)}
+      editing={editing}
+      defaults={defaults}
+      birthday={birthday}
+    />
   );
 }

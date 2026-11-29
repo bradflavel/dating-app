@@ -47,6 +47,30 @@ export async function listInterests() {
   return getDb().select().from(interests).orderBy(asc(interests.category), asc(interests.label));
 }
 
+/** A finished profile can correct its birthday once, within this many days of joining. */
+export const BIRTHDAY_FIX_DAYS = 7;
+
+export class BirthdateLockedError extends Error {
+  constructor() {
+    super("Your birthday can't be changed any more.");
+  }
+}
+
+/**
+ * Whether someone can still change their birthday, and until when. Anyone can while
+ * signing up. After that, one correction is allowed in the first week, so a typo can be
+ * fixed but nobody can keep changing their age to appear in other searches.
+ */
+export function birthdayChange(
+  p: { onboardingCompletedAt: Date | null; birthdateChangedAt: Date | null },
+  now: Date = new Date(),
+): { allowed: boolean; until: Date | null } {
+  if (!p.onboardingCompletedAt) return { allowed: true, until: null };
+  if (p.birthdateChangedAt) return { allowed: false, until: null };
+  const until = new Date(p.onboardingCompletedAt.getTime() + BIRTHDAY_FIX_DAYS * 86_400_000);
+  return { allowed: now < until, until };
+}
+
 export async function saveAbout(userId: string, input: AboutInput): Promise<void> {
   const values = {
     firstName: input.firstName,
@@ -54,19 +78,36 @@ export async function saveAbout(userId: string, input: AboutInput): Promise<void
     gender: input.gender,
     interestedIn: gendersFor(input.showMe),
   };
-  await getDb()
-    .insert(profiles)
-    .values({ userId, ...values })
-    .onConflictDoUpdate({
-      target: profiles.userId,
-      set: {
-        ...values,
-        // "Show me" here is a preference (ADR 0037): a search gender you're no longer open
-        // to is dropped, so your search never reaches outside it.
-        searchGenders: sql`case when ${profiles.searchGenders} <@ ${sql.param(values.interestedIn)}::gender[]
-          then ${profiles.searchGenders} end`,
-      },
-    });
+  await getDb().transaction(async (tx) => {
+    // Locked, so two corrections at once can't both get through.
+    const [current] = await tx
+      .select({
+        birthdate: profiles.birthdate,
+        onboardingCompletedAt: profiles.onboardingCompletedAt,
+        birthdateChangedAt: profiles.birthdateChangedAt,
+      })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .for("update");
+    const changingBirthday = current && current.birthdate !== values.birthdate;
+    if (changingBirthday && !birthdayChange(current).allowed) throw new BirthdateLockedError();
+    await tx
+      .insert(profiles)
+      .values({ userId, ...values })
+      .onConflictDoUpdate({
+        target: profiles.userId,
+        set: {
+          ...values,
+          ...(changingBirthday && current.onboardingCompletedAt
+            ? { birthdateChangedAt: sql`now()` }
+            : {}),
+          // "Show me" here is a preference (ADR 0037): a search gender you're no longer
+          // open to is dropped, so your search never reaches outside it.
+          searchGenders: sql`case when ${profiles.searchGenders} <@ ${sql.param(values.interestedIn)}::gender[]
+            then ${profiles.searchGenders} end`,
+        },
+      });
+  });
 }
 
 export async function saveInterests(userId: string, interestIds: number[]): Promise<void> {

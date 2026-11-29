@@ -66,6 +66,8 @@ export const profiles = pgTable(
     // Step 1: about you
     firstName: text().notNull(),
     birthdate: date({ mode: "string" }).notNull(),
+    /** When a finished profile last corrected its birthday: allowed once, in the first week. */
+    birthdateChangedAt: timestamp({ withTimezone: true }),
     gender: genderEnum().notNull(),
     interestedIn: genderEnum().array().notNull(),
     // Step 3: lifestyle & values (all optional)

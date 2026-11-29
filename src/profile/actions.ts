@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
 import {
+  BirthdateLockedError,
   nextOnboardingStep,
   saveAbout,
   saveInterests,
@@ -76,7 +77,12 @@ export async function submitAbout(_: FormState, fd: FormData): Promise<FormState
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const slow = await tooMany(user.id, "profile");
   if (slow) return slow;
-  await saveAbout(user.id, parsed.data);
+  try {
+    await saveAbout(user.id, parsed.data);
+  } catch (error) {
+    if (error instanceof BirthdateLockedError) return { errors: { birthdate: error.message } };
+    throw error;
+  }
   return goToNextStep(user.id);
 }
 
