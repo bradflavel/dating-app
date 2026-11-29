@@ -438,7 +438,10 @@ export async function canSeeProfile(viewer: Viewer, ownerId: string): Promise<bo
   return Boolean(row);
 }
 
-/** Everything a profile page shows, or null if the viewer can't see this person. */
+/**
+ * Everything a profile page shows, or null if the viewer can't see this person. Viewers
+ * can always load their own, for "Preview my profile".
+ */
 export async function getVisibleProfile(viewer: Viewer, userId: string) {
   const db = getDb();
   const [row] = await db
@@ -458,7 +461,12 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     })
     .from(v)
     .innerJoin(c, sql`true`)
-    .where(and(canSee(viewer), eq(c.userId, userId)));
+    .where(
+      // Your own profile is always yours to preview; anyone else's goes through the rule.
+      userId === viewer.id
+        ? and(eq(v.userId, viewer.id), eq(c.userId, viewer.id))
+        : and(canSee(viewer), eq(c.userId, userId)),
+    );
   if (!row) return null;
 
   const [theirInterests, shared, photoRows, matched] = await Promise.all([

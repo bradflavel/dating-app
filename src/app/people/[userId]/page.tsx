@@ -42,6 +42,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
   const person = await getVisibleProfile({ id: user.id, email: user.email }, userId);
   if (!person) notFound();
 
+  const isSelf = person.userId === user.id;
   const allowance = await likeAllowance(user.id);
   const premium = allowance.remaining === null;
   const chips = lifestyleChips(person.lifestyle);
@@ -83,19 +84,21 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
           ))}
         </ul>
         <Link
-          href="/discover"
-          aria-label="Back to Discover"
+          href={isSelf ? "/home" : "/discover"}
+          aria-label={isSelf ? "Back to your profile" : "Back to Discover"}
           className="bg-inverse/40 text-fg-inverse absolute top-4 left-4 flex size-10 items-center justify-center rounded-full backdrop-blur"
         >
           <ChevronLeftIcon size={22} />
         </Link>
-        <SafetyMenu
-          userId={person.userId}
-          name={person.firstName}
-          matched={person.matched}
-          after="discover"
-          className="bg-inverse/40 text-fg-inverse absolute top-4 right-4 backdrop-blur"
-        />
+        {!isSelf && (
+          <SafetyMenu
+            userId={person.userId}
+            name={person.firstName}
+            matched={person.matched}
+            after="discover"
+            className="bg-inverse/40 text-fg-inverse absolute top-4 right-4 backdrop-blur"
+          />
+        )}
         {person.photoIds.length > 1 && (
           <p className="bg-inverse/40 text-fg-inverse absolute right-4 bottom-4 rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur">
             Swipe for {person.photoIds.length - 1} more
@@ -113,27 +116,39 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
           )}
         </h1>
 
-        <section className="bg-brand-subtle flex flex-col gap-3 rounded-xl p-5">
-          <h2 className="text-heading-s text-fg flex items-center gap-2 font-semibold">
-            <SparklesIcon className="text-fg-brand" />
-            Why you&rsquo;re seeing {person.firstName}
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {reasons.map((r) => (
-              <li key={r} className="text-body-s text-fg flex gap-2">
-                <CheckIcon size={18} className="text-fg-brand mt-0.5 shrink-0" />
-                {r}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {!isSelf && (
+          <section className="bg-brand-subtle flex flex-col gap-3 rounded-xl p-5">
+            <h2 className="text-heading-s text-fg flex items-center gap-2 font-semibold">
+              <SparklesIcon className="text-fg-brand" />
+              Why you&rsquo;re seeing {person.firstName}
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {reasons.map((r) => (
+                <li key={r} className="text-body-s text-fg flex gap-2">
+                  <CheckIcon size={18} className="text-fg-brand mt-0.5 shrink-0" />
+                  {r}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {chips.length > 0 && <ChipSection title="Lifestyle & values" items={chips} />}
         <ChipSection title="Interests" items={person.interests} highlight={shared} />
       </div>
 
       <div className="bg-canvas/90 sticky bottom-0 mt-8 flex justify-center px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
-        {person.matched ? (
+        {isSelf ? (
+          <div className="flex w-full items-center justify-between gap-4">
+            <p className="text-body-s text-fg-muted">This is how others see you.</p>
+            <Link
+              href="/home"
+              className="bg-brand text-on-brand rounded-full px-6 py-3 font-semibold"
+            >
+              Done
+            </Link>
+          </div>
+        ) : person.matched ? (
           <Link
             href={`/chat/${person.userId}`}
             className="bg-brand text-on-brand flex items-center gap-2 rounded-full px-6 py-3.5 font-semibold"
