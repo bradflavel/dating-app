@@ -141,6 +141,20 @@
       "when": 1795917938635,
       "tag": "0019_csp_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795920218662,
+      "tag": "0020_disable_jit",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795920335989,
+      "tag": "0021_geography_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+CREATE INDEX "profiles_location_geography_idx" ON "profiles" USING gist (("location"::geography));--> statement-breakpoint
+CREATE INDEX "profiles_travel_location_geography_idx" ON "profiles" USING gist (("travel_location"::geography)) WHERE "profiles"."travel_location" is not null;

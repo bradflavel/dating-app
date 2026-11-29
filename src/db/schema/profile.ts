@@ -108,6 +108,12 @@ export const profiles = pgTable(
   },
   (t) => [
     index().using("gist", t.location),
+    // Distance checks use geography (metres on the globe), so Discover's first pass
+    // needs these to avoid checking every profile (Phase 7e load test).
+    index("profiles_location_geography_idx").using("gist", sql`(${t.location}::geography)`),
+    index("profiles_travel_location_geography_idx")
+      .using("gist", sql`(${t.travelLocation}::geography)`)
+      .where(sql`${t.travelLocation} is not null`),
     check(
       "profiles_travel_both_or_neither",
       sql`(${t.travelCity} is null) = (${t.travelLocation} is null)`,
