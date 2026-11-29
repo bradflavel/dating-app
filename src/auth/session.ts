@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { getAuth } from "./server";
 
@@ -15,8 +16,13 @@ export type CurrentUser = { id: string; name: string; email: string; image: stri
 
 // Cached per request, so a page whose parts each check the session only looks it up once.
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  // Read the request first. It tells Next this runs at request time, so the build never
-  // tries to prerender it, and auth secrets are only needed once a real request arrives.
+  // Wait for a real request first. Next.js renders signed-in pages a second time after
+  // each response, to cache a runtime prefetch (partial prefetching). Without this, that
+  // render looked up the session and ran each page's queries again, only to discard the
+  // results: twice the database work, and rate limits counted twice (ADR 0035). Code after
+  // connection() never runs in prerenders or prefetches. It also means the build never
+  // tries to prerender this, so auth secrets are only needed once a real request arrives.
+  await connection();
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
