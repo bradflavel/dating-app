@@ -18,13 +18,18 @@ Two test files cover this page:
 
 ## Seeing and reaching people
 
-**The visibility rule** (`mutuallyVisible` / `canSee` in `src/discovery/data.ts`). Two people see each other only if all of these are true:
+**The visibility rule** (`inSearch` / `canSee` in `src/discovery/data.ts`, [ADR 0037](../adr/0037-preferences-and-search.md)). The viewer finds someone only if all of these are true:
 
-- each fits the other's filters
-- both finished onboarding and have a photo
+- they fit the viewer's search (genders, age range, distance), which starts as the viewer's preferences
+- each is open to the other's gender, always, whatever the search says
+- the viewer fits their age and distance preferences, unless the viewer unticked "only show people whose preferences I fit"
+- each person's lifestyle dealbreakers are met by the other
+- both finished onboarding and have a photo, and they've been active in the last month
 - neither has blocked the other
 - neither is suspended
 - demo profiles only appear to testers
+
+Changing a search never changes who finds you; only your preferences do.
 
 Matches keep seeing each other, but never across a block or a suspension ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)).
 
