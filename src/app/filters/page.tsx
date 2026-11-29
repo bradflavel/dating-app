@@ -29,7 +29,6 @@ export default function FiltersPage() {
           Saved searches
         </Link>
       </header>
-      <p className="text-body-s text-fg-muted -mt-3">Every filter is free.</p>
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <Filters />
       </Suspense>
@@ -75,10 +74,6 @@ async function Filters() {
           <span className="text-label-s text-fg-muted font-semibold">Your preferences</span>
           <span className="text-body-m text-fg">
             {openTo} · {p.ageMin}–{p.ageMax} · up to {p.maxDistanceKm} km
-          </span>
-          <span className="text-body-s text-fg-muted">
-            Who you&rsquo;re open to, and so who sees you. Your search below only changes what you
-            see.
           </span>
         </span>
         <span className="text-fg-brand text-body-s shrink-0 font-semibold">Edit</span>

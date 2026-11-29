@@ -47,7 +47,7 @@ async function Likes({ searchParams }: { searchParams: PageProps<"/likes">["sear
     <>
       <p className="text-body-s text-fg-muted px-2">
         {result.total} {result.total === 1 ? "person likes" : "people like"} you. Like them back to
-        match. Everyone who liked you is here, even if they&rsquo;re outside your filters.
+        match.
       </p>
       <ul className="flex flex-col gap-3">
         {result.people.map((p) => (

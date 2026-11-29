@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon } from "@/components/icons";
+import { InfoTip } from "@/components/ui/info-tip";
 import { getFilters } from "@/discovery/data";
 import { onboardingStatus } from "@/profile/guard";
 import { showMeFor } from "@/profile/options";
@@ -20,17 +21,11 @@ export default function PreferencesPage() {
           <ChevronLeftIcon size={24} />
         </Link>
         <h1 className="text-heading-l text-fg font-semibold">Your preferences</h1>
+        <InfoTip id="preferences-tip" label="About preferences">
+          These decide who sees you. People outside them only see you if they choose a wider search,
+          and gender always has to match both ways.
+        </InfoTip>
       </header>
-      <div className="bg-subtle text-body-s text-fg-muted flex flex-col gap-2 rounded-lg p-4">
-        <p>
-          Who you&rsquo;re open to. People see you if you fit their search and they fit these,
-          unless they choose to look beyond what you&rsquo;d prefer.
-        </p>
-        <p>
-          Gender always works both ways: you&rsquo;re never shown to people you aren&rsquo;t open
-          to. Changing your search doesn&rsquo;t change any of this.
-        </p>
-      </div>
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <Preferences />
       </Suspense>

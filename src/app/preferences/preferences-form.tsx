@@ -53,7 +53,6 @@ export function PreferencesForm({
       <ChoiceChips
         name="maxDistanceKm"
         legend="Distance"
-        hint="How far away someone can be."
         options={DISTANCES}
         value={distance}
         onChange={setDistance}

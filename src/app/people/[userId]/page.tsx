@@ -59,9 +59,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
     person.visiting && `${person.firstName} is visiting ${person.visiting} in travel mode`,
     person.fitsTheirPreferences
       ? `You fit ${person.firstName}'s preferences too`
-      : !person.matched &&
-        !person.likedYou &&
-        `You're outside ${person.firstName}'s preferences, so they may not see you`,
+      : !person.matched && !person.likedYou && `Outside ${person.firstName}'s preferences`,
   ].filter((r): r is string => Boolean(r));
 
   return (

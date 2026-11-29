@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ChoiceChips } from "@/components/ui/choice-chips";
+import { InfoTip } from "@/components/ui/info-tip";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitFilters } from "@/discovery/actions";
@@ -61,13 +62,8 @@ export function FiltersForm({
           error={e.showMe}
         />
       ) : (
-        <div className="flex flex-col gap-1">
-          <p className="text-label-s text-fg-muted font-semibold">Show me</p>
-          <p className="text-body-m text-fg">
-            {showMeChoices[0]?.label ?? "Everyone"}, from your preferences
-          </p>
-          <input type="hidden" name="showMe" value={showMe ?? ""} />
-        </div>
+        // Only one choice within their preferences, so there's nothing to pick.
+        <input type="hidden" name="showMe" value={showMe ?? ""} />
       )}
 
       <fieldset className="flex flex-col gap-2">
@@ -89,7 +85,6 @@ export function FiltersForm({
       <ChoiceChips
         name="maxDistanceKm"
         legend="Distance"
-        hint="Up to this far from you."
         options={DISTANCES}
         value={distance}
         onChange={setDistance}
@@ -97,26 +92,21 @@ export function FiltersForm({
       />
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-label-s text-fg-muted mb-2 font-semibold">Their preferences</legend>
-        <label className="text-body-m text-fg flex items-start gap-3">
-          <input
-            type="checkbox"
-            name="respectPreferences"
-            defaultChecked={defaults.respectPreferences}
-            className="accent-brand mt-0.5 size-5 shrink-0"
-          />
-          <span>
-            Only show people whose preferences I fit
-            <span className="text-body-s text-fg-muted block">
-              Their age range and distance. Untick to see everyone in your search. Gender always
-              works both ways: nobody is shown to people they aren&rsquo;t open to.
-            </span>
-          </span>
-        </label>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-3">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">In your results</legend>
+        <div className="flex items-start gap-3">
+          <label className="text-body-m text-fg flex items-start gap-3">
+            <input
+              type="checkbox"
+              name="respectPreferences"
+              defaultChecked={defaults.respectPreferences}
+              className="accent-brand mt-0.5 size-5 shrink-0"
+            />
+            Only people whose preferences I fit
+          </label>
+          <InfoTip id="respect-preferences-tip" label="About this setting">
+            Their age range and distance. Gender always has to match both ways.
+          </InfoTip>
+        </div>
         <label className="text-body-m text-fg flex items-start gap-3">
           <input
             type="checkbox"
@@ -126,20 +116,20 @@ export function FiltersForm({
           />
           Hide people I&rsquo;ve liked or matched with
         </label>
-        <label className="text-body-m text-fg flex items-start gap-3">
-          <input
-            type="checkbox"
-            name="showPassed"
-            defaultChecked={defaults.showPassed}
-            className="accent-brand mt-0.5 size-5 shrink-0"
-          />
-          <span>
+        <div className="flex items-start gap-3">
+          <label className="text-body-m text-fg flex items-start gap-3">
+            <input
+              type="checkbox"
+              name="showPassed"
+              defaultChecked={defaults.showPassed}
+              className="accent-brand mt-0.5 size-5 shrink-0"
+            />
             Show people I&rsquo;ve passed on
-            <span className="text-body-s text-fg-muted block">
-              They&rsquo;re marked &ldquo;Passed&rdquo;. Undoing a pass comes with Premium.
-            </span>
-          </span>
-        </label>
+          </label>
+          <InfoTip id="show-passed-tip" label="About passed people">
+            They&rsquo;re marked &ldquo;Passed&rdquo;. Undoing a pass comes with Premium.
+          </InfoTip>
+        </div>
       </fieldset>
 
       <MoreFilters
