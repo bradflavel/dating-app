@@ -33,28 +33,13 @@ async function Likes({ searchParams }: { searchParams: PageProps<"/likes">["sear
   const result = await likesYou({ id: user.id, email: user.email }, page);
 
   if (!result.premium) return <Locked total={result.total} />;
-  const outsideNote = result.outside > 0 && (
-    <p className="text-body-s text-fg-muted px-2">
-      {result.outside === 1
-        ? "1 more person who likes you isn't shown: you're outside each other's filters right now."
-        : `${result.outside} more people who like you aren't shown: you're outside each other's filters right now.`}{" "}
-      <Link href="/filters" className="text-fg-brand font-semibold">
-        Change filters
-      </Link>
-    </p>
-  );
   if (result.total === 0) {
     return (
       <div className="bg-subtle flex flex-col gap-2 rounded-xl p-5">
-        <p className="text-body-m text-fg font-semibold">
-          {result.outside > 0
-            ? "Nobody within your filters is waiting"
-            : "Nobody\u2019s waiting right now"}
-        </p>
+        <p className="text-body-m text-fg font-semibold">Nobody&rsquo;s waiting right now</p>
         <p className="text-body-s text-fg-muted">
           When someone likes you, they&rsquo;ll appear here until you like them back or pass.
         </p>
-        {outsideNote}
       </div>
     );
   }
@@ -62,7 +47,7 @@ async function Likes({ searchParams }: { searchParams: PageProps<"/likes">["sear
     <>
       <p className="text-body-s text-fg-muted px-2">
         {result.total} {result.total === 1 ? "person likes" : "people like"} you. Like them back to
-        match.
+        match. Everyone who liked you is here, even if they&rsquo;re outside your filters.
       </p>
       <ul className="flex flex-col gap-3">
         {result.people.map((p) => (
@@ -71,7 +56,6 @@ async function Likes({ searchParams }: { searchParams: PageProps<"/likes">["sear
           </li>
         ))}
       </ul>
-      {outsideNote}
       {result.people.length < result.total && (
         <Link
           href={`/likes?page=${page + 1}`}

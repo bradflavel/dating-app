@@ -98,6 +98,10 @@ function neverHidden(): SQL {
   return sql`not ${blockedBetween(v.userId, c.userId)} and not ${suspended(c.userId)}`;
 }
 
+/** Hidden after a month away (ADR 0012): they aren't really available. */
+const recentlyActive = sql`${c.lastActiveAt} > now() - make_interval(days => ${INACTIVE_AFTER_DAYS})`;
+const hasPhoto = sql`exists (select 1 from ${photos} where ${photos.userId} = ${c.userId})`;
+
 /** The visibility rule. `v` is the viewer's profile, `c` the candidate's. */
 function mutuallyVisible(viewer: Viewer): SQL {
   return and(
@@ -106,8 +110,8 @@ function mutuallyVisible(viewer: Viewer): SQL {
     ne(c.userId, v.userId),
     neverHidden(),
     isNotNull(c.onboardingCompletedAt),
-    sql`${c.lastActiveAt} > now() - make_interval(days => ${INACTIVE_AFTER_DAYS})`,
-    sql`exists (select 1 from ${photos} where ${photos.userId} = ${c.userId})`,
+    recentlyActive,
+    hasPhoto,
     sql`${c.gender} = any(${v.interestedIn})`,
     sql`${v.gender} = any(${c.interestedIn})`,
     sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
@@ -138,13 +142,20 @@ const matchedPair = sql`exists (
 /**
  * Who a viewer can look at (profile pages, photos, chat): anyone they can see in Discover,
  * plus their matches. A match outlives later filter changes, so people never lose sight
- * of someone they've matched with, but not a block or suspension (ADR 0024).
+ * of someone they've matched with, but not a block or suspension (ADR 0024). With
+ * Premium, also anyone who liked them, whatever either person's filters (ADR 0036).
  */
 function canSee(viewer: Viewer): SQL {
   return or(
     mutuallyVisible(viewer),
     and(eq(v.userId, viewer.id), ne(c.userId, v.userId), neverHidden(), matchedPair),
+    premiumLiker(viewer),
   )!;
+}
+
+/** Who the viewer can like, pass on or undo a pass on: Discover's rule, plus likers with Premium. */
+function canDecide(viewer: Viewer): SQL {
+  return or(mutuallyVisible(viewer), premiumLiker(viewer))!;
 }
 
 const viewerLiked = sql`exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`;
@@ -190,6 +201,8 @@ export type DiscoverPerson = {
   relation: Relation;
   /** The city they're visiting in travel mode, so nobody mistakes them for a local. */
   visiting: string | null;
+  /** Whether you fit each other's filters. Only "Likes you" lists people who might not. */
+  fitsBothWays: boolean;
 };
 
 /** The travel city's key while someone is travelling, otherwise null. */
@@ -203,16 +216,35 @@ const likedViewerAt = sql<Date | null>`(
   select l.created_at from ${likes} l where l.liker_id = ${c.userId} and l.liked_id = ${v.userId})`;
 
 /**
- * "Likes you" (ADR 0028): people who liked the viewer and are waiting for an answer.
- * Only people the viewer can see, because only they can be liked back, and not anyone
- * already liked, passed or matched.
+ * Someone who liked the viewer (ADR 0036). Filters don't apply either way: a like says
+ * they're interested. Blocks, suspensions, unfinished profiles, people without a photo or
+ * away for a month, and the demo rule still do.
  */
-function likesYou(viewer: Viewer): SQL {
+function likedViewer(viewer: Viewer): SQL {
   return and(
-    mutuallyVisible(viewer),
+    eq(v.userId, viewer.id),
+    isNotNull(v.onboardingCompletedAt),
+    ne(c.userId, v.userId),
+    neverHidden(),
+    isNotNull(c.onboardingCompletedAt),
+    recentlyActive,
+    hasPhoto,
     sql`${likedViewerAt} is not null`,
-    sql`${relation} = 'none'`,
+    isDemoTester(viewer.email) ? undefined : eq(c.isDemo, false),
   )!;
+}
+
+/**
+ * Premium's view of the people who liked them: they can open their profile, see their
+ * photos and like them back or pass. Checked in SQL, so no page can widen it.
+ */
+function premiumLiker(viewer: Viewer): SQL {
+  return and(likedViewer(viewer), premiumActive(v.userId))!;
+}
+
+/** "Likes you" (ADR 0028, ADR 0036): people who liked the viewer and are waiting for an answer. */
+function likesYou(viewer: Viewer): SQL {
+  return and(likedViewer(viewer), sql`${relation} = 'none'`)!;
 }
 
 /**
@@ -235,27 +267,16 @@ export async function countNewSince(viewer: Viewer, since: Date): Promise<number
 }
 
 /**
- * How many people are waiting in "Likes you", whatever the viewer's own filters are
- * (ADR 0031). If the count followed the viewer's filters, narrowing them and watching the
- * count change would reveal who liked them without Premium. Blocked and suspended people
- * never count, and demo profiles only count for testers.
+ * How many people are waiting in "Likes you". Filters never apply (ADR 0031, ADR 0036),
+ * so narrowing them can't reveal who liked you without Premium, and the count always
+ * equals Premium's list.
  */
 export async function countLikesYou(viewer: Viewer): Promise<number> {
   const [{ total }] = await getDb()
     .select({ total: sql<number>`count(*)::int` })
     .from(v)
     .innerJoin(c, sql`true`)
-    .where(
-      and(
-        eq(v.userId, viewer.id),
-        ne(c.userId, v.userId),
-        neverHidden(),
-        isNotNull(c.onboardingCompletedAt),
-        sql`${likedViewerAt} is not null`,
-        sql`${relation} = 'none'`,
-        isDemoTester(viewer.email) ? undefined : eq(c.isDemo, false),
-      ),
-    );
+    .where(likesYou(viewer));
   return total;
 }
 
@@ -305,6 +326,7 @@ export async function listDiscover(
       isDemo: c.isDemo,
       relation,
       visiting: visitingKey(c),
+      fitsBothWays: likers ? sql<boolean>`${mutuallyVisible(viewer)}` : sql<boolean>`true`,
     })
     .from(v)
     .innerJoin(c, sql`true`)
@@ -328,6 +350,7 @@ export async function listDiscover(
       isDemo: r.isDemo,
       relation: r.relation,
       visiting: cityLabel(r.visiting),
+      fitsBothWays: r.fitsBothWays,
     })),
   };
 }
@@ -350,10 +373,7 @@ async function sharedInterestLabels(viewerId: string, userIds: string[]) {
   return result;
 }
 
-/**
- * Whether `ownerId` is someone the viewer can currently see in Discover. Liking requires
- * this, so nobody can like a person they couldn't have been shown.
- */
+/** Whether `ownerId` is someone the viewer can currently see in Discover. */
 export async function isVisibleTo(viewer: Viewer, ownerId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: c.userId })
@@ -363,7 +383,21 @@ export async function isVisibleTo(viewer: Viewer, ownerId: string): Promise<bool
   return Boolean(row);
 }
 
-/** Whether the viewer may look at `ownerId`'s profile and photos: visible, or matched. */
+/**
+ * Whether the viewer may like, pass on or undo a pass on `ownerId`: someone they can see
+ * in Discover, or (with Premium) someone who liked them (ADR 0036). Nobody can like a
+ * person they couldn't have been shown.
+ */
+export async function canDecideOn(viewer: Viewer, ownerId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: c.userId })
+    .from(v)
+    .innerJoin(c, sql`true`)
+    .where(and(canDecide(viewer), eq(c.userId, ownerId)));
+  return Boolean(row);
+}
+
+/** Whether the viewer may look at `ownerId`'s profile and photos: visible, matched, or a liker with Premium. */
 export async function canSeeProfile(viewer: Viewer, ownerId: string): Promise<boolean> {
   const [row] = await getDb()
     .select({ id: c.userId })
@@ -386,6 +420,8 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       liked: sql<boolean>`${viewerLiked}`,
       passed: sql<boolean>`${viewerPassed}`,
       discoverable: sql<boolean>`${mutuallyVisible(viewer)}`,
+      decidable: sql<boolean>`${canDecide(viewer)}`,
+      likedYou: sql<boolean>`${likedViewerAt} is not null`,
       visiting: visitingKey(c),
     })
     .from(v)
@@ -447,6 +483,9 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     passed: row.passed,
     /** Still shown in Discover (a match whose filters changed may not be). */
     discoverable: row.discoverable,
+    /** Can be liked, passed on or un-passed: in Discover, or a liker with Premium. */
+    decidable: row.decidable,
+    likedYou: row.likedYou,
     lifestyle: {
       personality: p.personality,
       drinking: p.drinking,

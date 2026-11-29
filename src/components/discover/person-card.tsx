@@ -7,7 +7,7 @@ import type { DiscoverPerson } from "@/discovery/data";
 
 export function reasonLine(p: DiscoverPerson): string {
   const n = p.sharedInterests.length;
-  if (n === 0) return "You fit each other's filters";
+  if (n === 0) return p.fitsBothWays ? "You fit each other's filters" : "Liked you";
   const some = p.sharedInterests.slice(0, 2).join(", ");
   return `${n} shared interest${n === 1 ? "" : "s"} · ${some}${n > 2 ? "…" : ""}`;
 }

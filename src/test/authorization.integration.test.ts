@@ -16,13 +16,14 @@ import {
   suspensions,
   users,
 } from "@/db/schema";
-import { canSeeProfile, isVisibleTo, type Viewer } from "@/discovery/data";
+import { canDecideOn, canSeeProfile, type Viewer } from "@/discovery/data";
 import { isDemoTester } from "@/discovery/testers";
 import { resetServerEnvForTests } from "@/env";
 import {
   LikeLimitError,
   likePerson,
   likesYou,
+  NotAvailableError,
   passPerson,
   PremiumRequiredError,
   undoPass,
@@ -201,7 +202,7 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
       expect(await canViewPhotos(alex(), target(label).id)).toBe(photosOk);
     });
     it(`can ${like ? "" : "not "}like or pass`, async () => {
-      expect(await isVisibleTo(alex(), target(label).id)).toBe(like);
+      expect(await canDecideOn(alex(), target(label).id)).toBe(like);
     });
     it(`can ${message ? "" : "not "}send a message`, async () => {
       const sent = sendMessage(alex(), target(label).id, "Are you around for a walk on Saturday?");
@@ -272,6 +273,60 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
       expect(await likesYou(free)).toEqual({ premium: false, total: 1 });
       const result = await likesYou(paid);
       expect(result.premium && result.people.map((p) => p.userId)).toEqual([people.visible.id]);
+    });
+
+    it("Premium sees and can like back everyone who liked them, whatever the filters", async () => {
+      const free = await person("freeAdmirers", "man");
+      const paid = await person("paidAdmirers", "man");
+      await givePremium(paid);
+      // Too far away for both, and someone who has since stopped looking for men.
+      const far = await person("farLiker", "woman", { at: FAR });
+      const picky = await person("pickyLiker", "woman");
+      await getDb()
+        .update(profiles)
+        .set({ interestedIn: ["woman"] })
+        .where(sql`${profiles.userId} = ${picky.id}`);
+      // Still hidden: someone the Premium viewer blocked, and someone away for over a month.
+      const blocked = await person("blockedLiker", "woman");
+      await getDb().insert(blocks).values({ blockerId: paid.id, blockedId: blocked.id });
+      const away = await person("awayLiker", "woman");
+      await getDb()
+        .update(profiles)
+        .set({ lastActiveAt: sql`now() - interval '40 days'` })
+        .where(sql`${profiles.userId} = ${away.id}`);
+      for (const liker of [far, picky, blocked, away]) {
+        await getDb()
+          .insert(likes)
+          .values([
+            { likerId: liker.id, likedId: free.id },
+            { likerId: liker.id, likedId: paid.id },
+          ]);
+      }
+
+      // Free: the count, but no names, no profiles and no liking back.
+      expect(await likesYou(free)).toEqual({ premium: false, total: 3 });
+      expect(await canSeeProfile(free, far.id)).toBe(false);
+      expect(await canViewPhotos(free, far.id)).toBe(false);
+      await expect(likePerson(free, far.id)).rejects.toBeInstanceOf(NotAvailableError);
+
+      // Premium: everyone who liked them, outside the filters or not.
+      const result = await likesYou(paid);
+      if (!result.premium) throw new Error("expected Premium");
+      expect(result.total).toBe(2);
+      expect(new Set(result.people.map((p) => p.userId))).toEqual(new Set([far.id, picky.id]));
+      expect(result.people.every((p) => !p.fitsBothWays)).toBe(true);
+      expect(await canSeeProfile(paid, far.id)).toBe(true);
+      expect(await canViewPhotos(paid, picky.id)).toBe(true);
+      for (const hidden of [blocked, away]) {
+        expect(await canSeeProfile(paid, hidden.id)).toBe(false);
+        await expect(likePerson(paid, hidden.id)).rejects.toBeInstanceOf(NotAvailableError);
+      }
+
+      // Liking back makes a match, which they keep seeing; the list moves on.
+      expect(await likePerson(paid, far.id)).toEqual({ matched: true });
+      expect(await canSeeProfile(paid, far.id)).toBe(true);
+      const after = await likesYou(paid);
+      expect(after.premium && after.people.map((p) => p.userId)).toEqual([picky.id]);
     });
 
     it("undo, travel and saved searches refuse free people", async () => {
