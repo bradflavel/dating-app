@@ -1,6 +1,6 @@
 # 0012. Search-first discovery with no hidden ranking
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0037](0037-preferences-and-search.md) (preferences and search are separate)
 - **Date:** 2026-11-23
 
 ## Context

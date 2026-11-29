@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
 import { ChoiceChips } from "@/components/ui/choice-chips";
+import { InfoTip } from "@/components/ui/info-tip";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitFilters } from "@/discovery/actions";
 import { AGE_FILTER, DISTANCE_STEPS_KM } from "@/discovery/options";
 import type { FilterField } from "@/discovery/filter-fields";
 import type { FormState } from "@/profile/actions";
-import { SHOW_ME } from "@/profile/options";
 import { MoreFilters, type FilterState } from "./more-filters";
 
 type Defaults = {
@@ -15,6 +15,7 @@ type Defaults = {
   ageMin: number;
   ageMax: number;
   maxDistanceKm: number;
+  respectPreferences: boolean;
   hideLiked: boolean;
   showPassed: boolean;
 };
@@ -27,9 +28,12 @@ const DISTANCES = DISTANCE_STEPS_KM.map((d) => ({ value: String(d), label: `${d}
 
 export function FiltersForm({
   defaults,
+  showMeChoices,
   more,
 }: {
   defaults: Defaults;
+  /** Only the choices within the person's preferences (ADR 0037). */
+  showMeChoices: { value: string; label: string }[];
   more: {
     initial: FilterState;
     canFilter: Record<FilterField, boolean>;
@@ -48,14 +52,19 @@ export function FiltersForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-7" noValidate>
-      <ChoiceChips
-        name="showMe"
-        legend="Show me"
-        options={SHOW_ME}
-        value={showMe}
-        onChange={setShowMe}
-        error={e.showMe}
-      />
+      {showMeChoices.length > 1 ? (
+        <ChoiceChips
+          name="showMe"
+          legend="Show me"
+          options={showMeChoices}
+          value={showMe}
+          onChange={setShowMe}
+          error={e.showMe}
+        />
+      ) : (
+        // Only one choice within their preferences, so there's nothing to pick.
+        <input type="hidden" name="showMe" value={showMe ?? ""} />
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">Age</legend>
@@ -76,7 +85,6 @@ export function FiltersForm({
       <ChoiceChips
         name="maxDistanceKm"
         legend="Distance"
-        hint="Up to this far from you, and within their distance too."
         options={DISTANCES}
         value={distance}
         onChange={setDistance}
@@ -85,6 +93,20 @@ export function FiltersForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">In your results</legend>
+        <div className="flex items-start gap-3">
+          <label className="text-body-m text-fg flex items-start gap-3">
+            <input
+              type="checkbox"
+              name="respectPreferences"
+              defaultChecked={defaults.respectPreferences}
+              className="accent-brand mt-0.5 size-5 shrink-0"
+            />
+            Only people whose preferences I fit
+          </label>
+          <InfoTip id="respect-preferences-tip" label="About this setting">
+            Their age range and distance. Gender always has to match both ways.
+          </InfoTip>
+        </div>
         <label className="text-body-m text-fg flex items-start gap-3">
           <input
             type="checkbox"
@@ -94,20 +116,20 @@ export function FiltersForm({
           />
           Hide people I&rsquo;ve liked or matched with
         </label>
-        <label className="text-body-m text-fg flex items-start gap-3">
-          <input
-            type="checkbox"
-            name="showPassed"
-            defaultChecked={defaults.showPassed}
-            className="accent-brand mt-0.5 size-5 shrink-0"
-          />
-          <span>
+        <div className="flex items-start gap-3">
+          <label className="text-body-m text-fg flex items-start gap-3">
+            <input
+              type="checkbox"
+              name="showPassed"
+              defaultChecked={defaults.showPassed}
+              className="accent-brand mt-0.5 size-5 shrink-0"
+            />
             Show people I&rsquo;ve passed on
-            <span className="text-body-s text-fg-muted block">
-              They&rsquo;re marked &ldquo;Passed&rdquo;. Undoing a pass comes with Premium.
-            </span>
-          </span>
-        </label>
+          </label>
+          <InfoTip id="show-passed-tip" label="About passed people">
+            They&rsquo;re marked &ldquo;Passed&rdquo;. Undoing a pass comes with Premium.
+          </InfoTip>
+        </div>
       </fieldset>
 
       <MoreFilters
@@ -131,7 +153,7 @@ export function FiltersForm({
   );
 }
 
-function AgeSelect({
+export function AgeSelect({
   label,
   name,
   value,

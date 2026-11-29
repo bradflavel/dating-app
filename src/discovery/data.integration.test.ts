@@ -9,7 +9,15 @@ import { canViewPhotos } from "@/photos/access";
 import type { Gender } from "@/profile/options";
 import { consumeRateLimit } from "@/rate-limit";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
-import { getVisibleProfile, isVisibleTo, listDiscover, saveFilters, type Viewer } from "./data";
+import {
+  getVisibleProfile,
+  isVisibleTo,
+  listDiscover,
+  OutsidePreferencesError,
+  saveFilters,
+  savePreferences,
+  type Viewer,
+} from "./data";
 import type { DistanceKm } from "./options";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -239,8 +247,9 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
         "age",
         "distance",
         "firstName",
-        "fitsBothWays",
+        "fitsTheirPreferences",
         "isDemo",
+        "likedYou",
         "photoId",
         "relation",
         "sharedInterests",
@@ -280,8 +289,17 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
     expect(await canViewPhotos(other, viewer.id)).toBe(true);
     expect(await canViewPhotos(viewer, viewer.id)).toBe(true);
 
+    // Narrowing your search hides people from you, but never hides you from them.
     await saveFilters(viewer.id, { showMe: "women", ageMin: 18, ageMax: 100, maxDistanceKm: 10 });
     expect(await canViewPhotos(viewer, other.id)).toBe(false);
+    expect(await canViewPhotos(other, viewer.id)).toBe(true);
+    // Your preferences decide who sees you: she now falls outside your distance.
+    await savePreferences(viewer.id, {
+      showMe: "women",
+      ageMin: 18,
+      ageMax: 100,
+      maxDistanceKm: 10,
+    });
     expect(await canViewPhotos(other, viewer.id)).toBe(false);
   });
 
@@ -289,7 +307,11 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
     const viewer = await me();
     const nonbinary = await person({ gender: "nonbinary", interestedIn: ["man"] });
     expect(await ids(viewer)).toEqual([]);
-    await saveFilters(viewer.id, { showMe: "everyone", ageMin: 20, ageMax: 60, maxDistanceKm: 25 });
+    // A search can't reach outside your preferences: open to women only, you can't search
+    // for everyone until you're open to everyone.
+    const everyone = { showMe: "everyone", ageMin: 20, ageMax: 60, maxDistanceKm: 25 } as const;
+    await expect(saveFilters(viewer.id, everyone)).rejects.toBeInstanceOf(OutsidePreferencesError);
+    await savePreferences(viewer.id, everyone);
     expect(await ids(viewer)).toEqual([nonbinary.id]);
 
     await expect(

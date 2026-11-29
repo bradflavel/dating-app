@@ -16,7 +16,16 @@ import {
   suspensions,
   users,
 } from "@/db/schema";
-import { canDecideOn, canSeeProfile, type Viewer } from "@/discovery/data";
+import {
+  canDecideOn,
+  canSeeProfile,
+  getFilters,
+  isVisibleTo,
+  OutsidePreferencesError,
+  saveFilters,
+  savePreferences,
+  type Viewer,
+} from "@/discovery/data";
 import { isDemoTester } from "@/discovery/testers";
 import { resetServerEnvForTests } from "@/env";
 import {
@@ -259,6 +268,70 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
     });
   });
 
+  describe("preferences and search (ADR 0037)", () => {
+    const anyAge = { ageMin: 18, ageMax: 100 } as const;
+    const NEARBY = { lng: 170.5, lat: -45.6 }; // about 30 km north of HOME
+
+    it("changing your search never hides you from anyone", async () => {
+      const searcher = await person("narrowSearch", "man");
+      const her = await person("seesSearcher", "woman");
+      await saveFilters(searcher.id, { showMe: "women", ageMin: 18, ageMax: 19, maxDistanceKm: 2 });
+      expect(await isVisibleTo(searcher, her.id)).toBe(false);
+      expect(await isVisibleTo(her, searcher.id)).toBe(true);
+    });
+
+    it("respects their age and distance preferences unless you untick it", async () => {
+      const older = await person("prefersOlder", "woman");
+      await savePreferences(older.id, { showMe: "men", ageMin: 35, ageMax: 45, maxDistanceKm: 50 });
+      const close = await person("prefersClose", "woman", { at: NEARBY });
+      await savePreferences(close.id, { showMe: "men", ...anyAge, maxDistanceKm: 10 });
+      const searcher = await person("lookingWider", "man");
+      await saveFilters(searcher.id, { showMe: "women", ...anyAge, maxDistanceKm: 50 });
+      expect(await isVisibleTo(searcher, older.id)).toBe(false);
+      expect(await isVisibleTo(searcher, close.id)).toBe(false);
+
+      await saveFilters(searcher.id, {
+        showMe: "women",
+        ...anyAge,
+        maxDistanceKm: 50,
+        respectPreferences: false,
+      });
+      expect(await isVisibleTo(searcher, older.id)).toBe(true);
+      expect(await isVisibleTo(searcher, close.id)).toBe(true);
+      expect(await canViewPhotos(searcher, older.id)).toBe(true);
+      // Neither sees him: he's outside their preferences, which their searches start from.
+      expect(await isVisibleTo(older, searcher.id)).toBe(false);
+      expect(await isVisibleTo(close, searcher.id)).toBe(false);
+    });
+
+    it("never shows anyone to people of a gender they aren't open to", async () => {
+      const her = await person("openToWomen", "woman");
+      await savePreferences(her.id, { showMe: "women", ...anyAge, maxDistanceKm: 50 });
+      const man = await person("searchesWomen", "man");
+      await saveFilters(man.id, {
+        showMe: "women",
+        ...anyAge,
+        maxDistanceKm: 200,
+        respectPreferences: false,
+      });
+      expect(await isVisibleTo(man, her.id)).toBe(false);
+      expect(await canSeeProfile(man, her.id)).toBe(false);
+      expect(await canViewPhotos(man, her.id)).toBe(false);
+      await expect(likePerson(man, her.id)).rejects.toBeInstanceOf(NotAvailableError);
+    });
+
+    it("keeps a search inside your preferences", async () => {
+      const him = await person("searchInside", "man");
+      const everyone = { showMe: "everyone", ...anyAge, maxDistanceKm: 50 } as const;
+      await expect(saveFilters(him.id, everyone)).rejects.toBeInstanceOf(OutsidePreferencesError);
+      await savePreferences(him.id, everyone);
+      await saveFilters(him.id, everyone);
+      // Narrowing preferences again drops the search gender he's no longer open to.
+      await savePreferences(him.id, { ...everyone, showMe: "women" });
+      expect((await getFilters(him.id))?.interestedIn).toEqual(["woman"]);
+    });
+  });
+
   describe("Premium features are checked on the server", () => {
     it("free people get the count but not the list, Premium gets both", async () => {
       const free = await person("freeLiked", "man");
@@ -314,7 +387,7 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
       if (!result.premium) throw new Error("expected Premium");
       expect(result.total).toBe(2);
       expect(new Set(result.people.map((p) => p.userId))).toEqual(new Set([far.id, picky.id]));
-      expect(result.people.every((p) => !p.fitsBothWays)).toBe(true);
+      expect(result.people.every((p) => !p.fitsTheirPreferences)).toBe(true);
       expect(await canSeeProfile(paid, far.id)).toBe(true);
       expect(await canViewPhotos(paid, picky.id)).toBe(true);
       for (const hidden of [blocked, away]) {

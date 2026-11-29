@@ -80,26 +80,30 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
 
   return (
     <>
-      <div className="flex items-center gap-2 overflow-x-auto px-2 pb-1">
-        {travel.active && travel.city && (
-          <Link
-            href="/travel"
-            className="bg-premium-subtle text-fg-premium flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
-          >
-            <PlaneIcon size={16} />
-            {travel.city.label}
-          </Link>
-        )}
-        <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
-        <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
-        {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
-        {filters?.showPassed && <FilterChip>Showing passed</FilterChip>}
-        {moreFilters > 0 && (
-          <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
-        )}
+      <div className="flex items-center gap-2 px-2 pb-1">
+        {/* Only the chips scroll; the Filters button always stays in view. */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+          {travel.active && travel.city && (
+            <Link
+              href="/travel"
+              className="bg-premium-subtle text-fg-premium flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
+            >
+              <PlaneIcon size={16} />
+              {travel.city.label}
+            </Link>
+          )}
+          <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
+          <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
+          {filters && !filters.respectPreferences && <FilterChip>Wider search</FilterChip>}
+          {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
+          {filters?.showPassed && <FilterChip>Showing passed</FilterChip>}
+          {moreFilters > 0 && (
+            <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
+          )}
+        </div>
         <Link
           href="/filters"
-          className="bg-inverse text-fg-inverse ml-auto flex size-10 shrink-0 items-center justify-center rounded-full"
+          className="bg-inverse text-fg-inverse flex size-10 shrink-0 items-center justify-center rounded-full"
         >
           <SlidersIcon />
           <span className="sr-only">Filters</span>
@@ -214,10 +218,7 @@ function Empty({ tester, travellingTo }: { tester: boolean; travellingTo: string
       <p className="text-body-m text-fg font-semibold">
         {travellingTo ? `Nobody near ${travellingTo} fits right now` : "Nobody fits right now"}
       </p>
-      <p className="text-body-s text-fg-muted">
-        Discover only shows people who fit your filters and whose filters you fit too. Widening your
-        distance or age range usually helps.
-      </p>
+      <p className="text-body-s text-fg-muted">Try widening your search.</p>
       <Link href="/filters" className="text-fg-brand text-body-m font-semibold">
         Change filters
       </Link>

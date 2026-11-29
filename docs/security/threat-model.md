@@ -74,7 +74,8 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 ### Information disclosure (seeing what you shouldn't)
 
-- **One visibility rule:** people see each other only if each fits the other's filters, and never across a block or a suspension. Matches keep seeing each other. Discover, profiles, photos, likes and chat all use the same SQL rule, `mutuallyVisible` / `canSee` in `src/discovery/data.ts` ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md)).
+- **One visibility rule:** you find people within your search. Gender always works both ways, and by default their age and distance preferences must fit you too. Nobody is found across a block or a suspension. Matches keep seeing each other. Discover, profiles, photos, likes and chat all use the same SQL rule, `inSearch` / `canSee` in `src/discovery/data.ts` ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0037](../adr/0037-preferences-and-search.md)).
+- **Unwanted attention by gender:** nobody can be shown to people of a gender they aren't open to, whatever a search or checkbox says, so, for example, men can't search for women who only date women ([ADR 0037](../adr/0037-preferences-and-search.md)).
 - **Location:**
   - shifted by a fixed private 400–1,000 m per person, then rounded to about 1 km, so faked positions can only ever measure a point up to a kilometre from home ([ADR 0031](../adr/0031-privacy-hardening-after-review.md))
   - can change at most 6 times a day

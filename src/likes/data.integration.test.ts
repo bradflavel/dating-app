@@ -10,6 +10,7 @@ import {
   getVisibleProfile,
   listDiscover,
   saveFilters,
+  savePreferences,
   setDiscoverView,
   type Viewer,
 } from "@/discovery/data";
@@ -225,7 +226,7 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     await likePerson(alex, maya.id);
     await likePerson(maya, alex.id);
 
-    await saveFilters(alex.id, { showMe: "men", ageMin: 18, ageMax: 100, maxDistanceKm: 50 });
+    await savePreferences(alex.id, { showMe: "men", ageMin: 18, ageMax: 100, maxDistanceKm: 50 });
     expect(await canSeeProfile(alex, maya.id)).toBe(true);
     expect(await canSeeProfile(maya, alex.id)).toBe(true);
     expect(await canViewPhotos(maya, alex.id)).toBe(true);

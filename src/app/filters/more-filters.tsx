@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import {
   FILTER_FIELDS,
@@ -31,10 +32,13 @@ export function MoreFilters({
 }) {
   return (
     <div className="flex flex-col gap-7">
-      <p className="text-body-s text-fg-muted">
-        Without &ldquo;Dealbreaker&rdquo;, people who match come first. With it, only people who
-        match are shown, and people who don&rsquo;t won&rsquo;t see you either.
-      </p>
+      <h2 className="text-label-s text-fg-muted -mb-4 flex items-center gap-2 font-semibold">
+        More filters
+        <InfoTip id="dealbreaker-tip" label="About dealbreakers">
+          People who match come first. Tick &ldquo;Dealbreaker&rdquo; to show only people who match,
+          and people who don&rsquo;t won&rsquo;t see you either.
+        </InfoTip>
+      </h2>
       {FILTER_FIELDS.map((field) => {
         const options = field === "interests" ? myInterests : FILTER_OPTIONS[field];
         const current = state[field];

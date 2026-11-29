@@ -1,6 +1,6 @@
 # 0020. Discover: one mutual visibility rule, coarse distance, rate limits and demo profiles
 
-- **Status:** Accepted. Amended by [0035](0035-load-test-findings.md) (index-friendly distance check, a search limit of 300 an hour, test crowd)
+- **Status:** Accepted. Amended by [0035](0035-load-test-findings.md) (index-friendly distance check, a search limit of 300 an hour, test crowd) and [0037](0037-preferences-and-search.md) (preferences and search are separate; gender always mutual)
 - **Date:** 2026-11-24
 
 ## Context

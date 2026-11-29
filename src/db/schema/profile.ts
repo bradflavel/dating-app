@@ -90,10 +90,19 @@ export const profiles = pgTable(
     // Progress
     lifestyleCompletedAt: timestamp({ withTimezone: true }),
     onboardingCompletedAt: timestamp({ withTimezone: true }),
-    // Discover filters (ADR 0020). "Show me" is interestedIn above.
+    // Preferences (ADR 0037): who you're open to, with interestedIn above. They decide who
+    // you're shown to, so they don't change when you change your search.
     ageMin: smallint().notNull().default(AGE_FILTER.min),
     ageMax: smallint().notNull().default(AGE_FILTER.max),
     maxDistanceKm: smallint().notNull().default(DEFAULT_DISTANCE_KM),
+    // Search (ADR 0037): what you're browsing now. Null means "the same as my preferences".
+    // Search genders always stay within interestedIn.
+    searchGenders: genderEnum().array(),
+    searchAgeMin: smallint(),
+    searchAgeMax: smallint(),
+    searchDistanceKm: smallint(),
+    /** Only show people whose age and distance preferences you fit. Gender always applies. */
+    respectPreferences: boolean().notNull().default(true),
     /** Discover: hide people you've already liked or matched with (ADR 0022). */
     hideLikedInDiscover: boolean().notNull().default(false),
     /** Discover: also list people you've passed on, read-only (ADR 0022). */
@@ -125,6 +134,18 @@ export const profiles = pgTable(
     check(
       "profiles_distance_step",
       sql`${t.maxDistanceKm} in (${sql.raw(DISTANCE_STEPS_KM.join(", "))})`,
+    ),
+    check(
+      "profiles_search_age_range",
+      sql`(${t.searchAgeMin} is null) = (${t.searchAgeMax} is null) and (${t.searchAgeMin} is null or (${t.searchAgeMin} >= 18 and ${t.searchAgeMax} <= 100 and ${t.searchAgeMin} <= ${t.searchAgeMax}))`,
+    ),
+    check(
+      "profiles_search_distance_step",
+      sql`${t.searchDistanceKm} is null or ${t.searchDistanceKm} in (${sql.raw(DISTANCE_STEPS_KM.join(", "))})`,
+    ),
+    check(
+      "profiles_search_genders_not_empty",
+      sql`${t.searchGenders} is null or cardinality(${t.searchGenders}) > 0`,
     ),
     check("profiles_personality_range", sql`${t.personality} between 0 and 100`),
     check("profiles_height_range", sql`${t.heightCm} between 120 and 230`),

@@ -23,6 +23,7 @@ const EDIT_SECTIONS = [
   { label: "Interests", href: "/onboarding/interests" },
   { label: "Lifestyle & values", href: "/onboarding/lifestyle" },
   { label: "Location", href: "/onboarding/location" },
+  { label: "Who you're open to", href: "/preferences" },
 ] as const;
 
 /** The Profile tab: your profile, editing, safety and signing out. */

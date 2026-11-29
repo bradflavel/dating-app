@@ -57,7 +57,16 @@ export async function saveAbout(userId: string, input: AboutInput): Promise<void
   await getDb()
     .insert(profiles)
     .values({ userId, ...values })
-    .onConflictDoUpdate({ target: profiles.userId, set: values });
+    .onConflictDoUpdate({
+      target: profiles.userId,
+      set: {
+        ...values,
+        // "Show me" here is a preference (ADR 0037): a search gender you're no longer open
+        // to is dropped, so your search never reaches outside it.
+        searchGenders: sql`case when ${profiles.searchGenders} <@ ${sql.param(values.interestedIn)}::gender[]
+          then ${profiles.searchGenders} end`,
+      },
+    });
 }
 
 export async function saveInterests(userId: string, interestIds: number[]): Promise<void> {

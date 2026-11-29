@@ -15,11 +15,10 @@ import { premiumActive } from "./sql";
 /**
  * Saved searches and new-people alerts (Premium, ADR 0030).
  *
- * - A saved search is a named copy of all your Discover filters. Using one saves those
+ * - A saved search is a named copy of your search (ADR 0037), never your preferences. Using one saves those
  *   filters back through the same code the filters page uses, so every filtering rule
  *   (ADR 0021) is checked again: anything you can no longer filter on is left out.
- * - Alerts look at the search you're using, because that's what decides who you and
- *   others can see. Once a day, new people who fit it and finished joining since the last
+ * - Alerts look at the search you're using, because that's what decides who you see. Once a day, new people who fit it and finished joining since the last
  *   look are counted, and you're told how many. Nobody is named in the notification.
  */
 
@@ -41,6 +40,8 @@ const storedSchema = z.object({
   ageMin: z.number().int(),
   ageMax: z.number().int(),
   maxDistanceKm: z.number().int(),
+  // Searches saved before ADR 0037 respected everyone's preferences.
+  respectPreferences: z.boolean().default(true),
   hideLiked: z.boolean(),
   showPassed: z.boolean(),
   settings: filterSettingsSchema,
@@ -57,6 +58,7 @@ function filtersKey(f: z.infer<typeof storedSchema>): string {
     f.ageMin,
     f.ageMax,
     f.maxDistanceKm,
+    f.respectPreferences,
     f.hideLiked,
     f.showPassed,
     settings,
@@ -98,6 +100,7 @@ async function currentFilters(userId: string) {
     ageMin: filters.ageMin,
     ageMax: filters.ageMax,
     maxDistanceKm: filters.maxDistanceKm,
+    respectPreferences: filters.respectPreferences,
     hideLiked: filters.hideLiked,
     showPassed: filters.showPassed,
     settings: Object.values(settings).filter((s) => s !== undefined),
@@ -110,6 +113,7 @@ function summary(f: z.infer<typeof storedSchema>): string {
   return [
     `${showMe} ${f.ageMin}–${f.ageMax}`,
     `≤\u00a0${f.maxDistanceKm}\u00a0km`,
+    !f.respectPreferences && "beyond their preferences",
     more > 0 && `+${more} filters`,
   ]
     .filter(Boolean)
@@ -188,7 +192,8 @@ export async function useSavedSearch(
   const skipped = stored.data.settings.filter((s) => s.values.length > 0).length - allowed.length;
 
   await saveFilterSettings(userId, allowed);
-  await saveFilters(userId, basics.data);
+  // A "Show me" you're no longer open to falls back to your preferences (ADR 0037).
+  await saveFilters(userId, basics.data, { clamp: true });
   return { skipped };
 }
 
