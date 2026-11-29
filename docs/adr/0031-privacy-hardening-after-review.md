@@ -1,6 +1,6 @@
 # 0031. Privacy fixes from the Phase 7a review: location, hidden values, "Likes you" and logs
 
-- **Status:** Accepted. Amends [0018](0018-profile-data-location-and-consent.md) and [0021](0021-deeper-filters-and-dealbreakers.md)
+- **Status:** Accepted. Amends [0018](0018-profile-data-location-and-consent.md) and [0021](0021-deeper-filters-and-dealbreakers.md). Amended by [0036](0036-likes-you-shows-everyone.md) ("Likes you" shows everyone)
 - **Date:** 2026-11-28
 
 ## Context

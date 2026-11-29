@@ -1,6 +1,6 @@
 # 0028. Premium: Stripe Checkout, synced subscriptions and server-side entitlements
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0036](0036-likes-you-shows-everyone.md) ("Likes you" shows everyone who liked you)
 - **Date:** 2026-11-26
 
 ## Context
