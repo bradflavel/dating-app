@@ -63,3 +63,7 @@ Option 4, rolled out in two steps: report-only first, then enforced.
 - **Anyone can post fake reports.** They can only add noise to the moderation list, which is capped. They can't change the policy.
 - **Adding a third-party service** now means adding its origin to `src/config/csp.ts`. A forgotten origin shows up as a report before the policy blocks anything.
 - **Revisit nonces** if Next.js and Vercel start passing a nonce to the per-request part of prerendered pages. The rest of this policy would stay the same.
+
+## Update, 2026-11-29: enforced
+
+The policy ran report-only in production for about 12 hours, including a pass through every part of the app on my phone: Discover in all three views, profiles and photos, likes, Likes, chat (Ably), Filters and Preferences, profile and photo edits, Premium and Stripe Checkout, and the Home Screen app. No violations were reported, so `CSP_MODE` is now `"enforce"`. Browsers still report anything it blocks, and the moderation page still lists them.
