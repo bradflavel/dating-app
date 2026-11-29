@@ -37,7 +37,7 @@ Alex is the viewer in the integration test. What Alex can do with each kind of p
 
 | Alex and…                              | See profile | See photos | Like or pass | Message | Open chat | Block or report |
 | -------------------------------------- | ----------- | ---------- | ------------ | ------- | --------- | --------------- |
-| themself                               | –           | ✓          | –            | –       | –         | –               |
+| themself                               | preview     | ✓          | –            | –       | –         | –               |
 | someone visible                        | ✓           | ✓          | ✓            | –       | –         | ✓               |
 | someone outside their filters          | –           | –          | –            | –       | –         | –               |
 | a match                                | ✓           | ✓          | ✓            | ✓       | ✓         | ✓               |
@@ -52,7 +52,7 @@ Alex is the viewer in the integration test. What Alex can do with each kind of p
 
 | Column          | Enforced in                                                                                                                         |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| See profile     | `canSeeProfile` / `getVisibleProfile`                                                                                               |
+| See profile     | `canSeeProfile` / `getVisibleProfile`. Only `getVisibleProfile` loads your own, for "Preview my profile"                            |
 | See photos      | `canViewPhotos` (`src/photos/access.ts`), via `getPhotoFile` in the photo route                                                     |
 | Like or pass    | `canDecideOn`, checked by `likePerson`, `passPerson` and `undoPass`: Discover's rule, or a liker with Premium                       |
 | Message         | `sendMessage`: can see them, then re-checks the match under a lock                                                                  |

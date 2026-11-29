@@ -20,6 +20,7 @@ import {
   canDecideOn,
   canSeeProfile,
   getFilters,
+  getVisibleProfile,
   isVisibleTo,
   OutsidePreferencesError,
   saveFilters,
@@ -206,6 +207,11 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
 
     it(`can ${profile ? "" : "not "}see the profile`, async () => {
       expect(await canSeeProfile(alex(), target(label).id)).toBe(profile);
+    });
+    it(`can ${profile || label.startsWith("alex") ? "" : "not "}open the profile page`, async () => {
+      // The page also loads your own profile, for "Preview my profile".
+      const page = await getVisibleProfile(alex(), target(label).id);
+      expect(Boolean(page)).toBe(profile || label.startsWith("alex"));
     });
     it(`can ${photosOk ? "" : "not "}see the photos`, async () => {
       expect(await canViewPhotos(alex(), target(label).id)).toBe(photosOk);
