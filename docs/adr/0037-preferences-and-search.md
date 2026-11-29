@@ -30,7 +30,7 @@ Option 3, free for everyone.
 
 - **Preferences** (Profile → "Who you're open to", and the "Your preferences" card on Filters) are who you're open to: genders, an age range and a distance. They decide who you're shown to. They're the existing columns, so nothing changes for anyone on the day this ships.
 - **The search** (the Filters screen) is what you're browsing now: genders, an age range and a distance. It starts as your preferences. Changing it changes only your own results, never who finds you. Its genders must stay within your preferences: you can't search for people you've said you aren't open to. Saved searches and alerts follow the search.
-- **"Only show people whose preferences I fit"** is ticked by default. When ticked, the other person's age and distance preferences must fit you too, so it behaves like before minus the flickering. Unticking shows everyone in your search, with a "Beyond their preferences" chip in Discover.
+- **"Only show people whose preferences I fit"** is ticked by default. When ticked, the other person's age and distance preferences must fit you too, so it behaves like before minus the flickering. Unticking shows everyone in your search, with a "Wider search" chip in Discover.
 - **Gender always works both ways.** Nobody is ever shown to people of a gender they aren't open to, whatever anyone's search or checkbox says. Age and distance are things people fine-tune. Gender is who someone is open to at all, and overriding it causes real harm. A common example: men searching for women who only date women, to ask for a threesome with their partner. Lesbian and bisexual women, gay men and trans people are often targeted this way. This rule makes their preference a guarantee, not a suggestion each searcher can untick.
 - **Lifestyle dealbreakers are unchanged** and still work both ways ([ADR 0021](0021-deeper-filters-and-dealbreakers.md)). Marking one is already a deliberate choice.
 - **It's all free.** The Filters screen promises every filter is free, and charging people to see those who wouldn't pick them fits badly with the app's safety stance ([ADR 0013](0013-likes-limits-and-monetisation.md)).
@@ -40,7 +40,7 @@ Option 3, free for everyone.
 ## Consequences
 
 - **No more flickering:** changing a search never hides anyone.
-- **Visibility is no longer always mutual.** With the box unticked, you can see someone who can't see you. They can still find you if you fit their search and they've also chosen to look wider. Profile pages say so ("You're outside her preferences, so she may not see you"), and cards only claim "You fit their preferences" when it's true.
+- **Visibility is no longer always mutual.** With the box unticked, you can see someone who can't see you. They can still find you if you fit their search and they've also chosen to look wider. Profile pages say so ("Outside her preferences"), and cards only claim "You fit their preferences" when it's true.
 - **More likes from outside people's preferences.** They're easy to pass on, and blocking still hides someone completely.
 - **Trilateration protections are unchanged:** coarse locations with a private offset, limited location changes, and distance in fixed steps ([ADR 0031](0031-privacy-hardening-after-review.md)).
 - **Tests:** the authorization suite checks that a search never hides you, that age and distance preferences apply unless you untick the box, that gender can't be overridden (including for profiles, photos and likes), and that a search stays within your preferences.
