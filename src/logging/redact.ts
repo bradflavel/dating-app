@@ -19,17 +19,30 @@ function describeCause(cause: unknown): string {
     .join(" ");
 }
 
-export function redact(value: unknown): unknown {
+const PARAMS = /\nparams: [\s\S]*/;
+const stripParams = (text: string) => text.replace(PARAMS, "\nparams: [redacted]");
+
+/**
+ * Libraries wrap database errors in their own (Better Auth's "Failed to get session"
+ * wraps the query that looked up the session token), and logging an error prints its
+ * whole chain of causes. So the chain is checked too, a few levels deep.
+ */
+export function redact(value: unknown, depth = 0): unknown {
   if (isQueryError(value)) {
     const detail = describeCause(value.cause);
     return new Error(`Database query failed${detail ? ` (${detail})` : ""}`);
   }
-  if (value instanceof Error && /\nparams: /.test(value.message)) {
-    return new Error(value.message.replace(/\nparams: [\s\S]*/, "\nparams: [redacted]"));
+  if (value instanceof Error) {
+    const message = stripParams(value.message);
+    const cause =
+      depth < 5 && value.cause !== undefined ? redact(value.cause, depth + 1) : value.cause;
+    if (message === value.message && cause === value.cause) return value;
+    const safe = new Error(message, cause === undefined ? undefined : { cause });
+    safe.name = value.name;
+    safe.stack = stripParams(value.stack ?? "").replace(value.message, message) || safe.stack;
+    return safe;
   }
-  if (typeof value === "string" && /\nparams: /.test(value)) {
-    return value.replace(/\nparams: [\s\S]*/, "\nparams: [redacted]");
-  }
+  if (typeof value === "string" && PARAMS.test(value)) return stripParams(value);
   return value;
 }
 

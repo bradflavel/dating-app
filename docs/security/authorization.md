@@ -81,6 +81,7 @@ Every Premium check is in the data layer, next to the feature's other rules ([AD
 | Moderators see a reported person's photos only while a report is open or recently resolved        | `canViewPhotos` + `hasBeenReported`                                   | authorization: "see a reported person's photos while the report is open…" |
 | Suspending acts on the person named in the report, never an id from the form                      | `suspendReported`                                                     | covered by the moderation action code; noted in the review                |
 | Demo profiles and demo tools are only for `DEMO_TESTER_EMAILS`                                    | the visibility rule, `requireTester`                                  | authorization: "demo profiles…" and static checks                         |
+| The load-test crowd can only be added or removed on previews and locally, never in production     | `crowdAllowed` in `growCrowd` and `clearCrowd` (`src/demo/seed.ts`)   | `crowd.integration.test.ts`                                               |
 
 ## Services and machines
 

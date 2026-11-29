@@ -36,8 +36,8 @@ async function Likes({ searchParams }: { searchParams: PageProps<"/likes">["sear
   const outsideNote = result.outside > 0 && (
     <p className="text-body-s text-fg-muted px-2">
       {result.outside === 1
-        ? "1 more person who likes you is outside your filters."
-        : `${result.outside} more people who like you are outside your filters.`}{" "}
+        ? "1 more person who likes you isn't shown: you're outside each other's filters right now."
+        : `${result.outside} more people who like you aren't shown: you're outside each other's filters right now.`}{" "}
       <Link href="/filters" className="text-fg-brand font-semibold">
         Change filters
       </Link>

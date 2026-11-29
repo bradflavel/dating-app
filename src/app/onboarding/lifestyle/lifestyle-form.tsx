@@ -61,6 +61,9 @@ export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editi
           step={5}
           value={personality ?? 50}
           onChange={(ev) => setPersonality(Number(ev.target.value))}
+          // A tap that doesn't move the thumb fires no change event, so tapping the
+          // middle (where an unset slider sits) would otherwise leave it unanswered.
+          onPointerUp={(ev) => setPersonality(Number(ev.currentTarget.value))}
           aria-label="Introvert to extrovert"
           aria-valuetext={personality === null ? "Not set" : personalityLabel(personality)}
           className={`accent-brand w-full ${personality === null ? "opacity-40" : ""}`}
@@ -72,7 +75,7 @@ export function LifestyleForm({ defaults, editing }: { defaults: Defaults; editi
         </div>
         <p className="text-body-s text-fg-muted">
           {personality === null ? (
-            "Not set. Move the slider to answer."
+            "Not set. Tap or move the slider to answer."
           ) : (
             <>
               {personalityLabel(personality)} ·{" "}

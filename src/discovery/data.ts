@@ -112,6 +112,12 @@ function mutuallyVisible(viewer: Viewer): SQL {
     sql`${v.gender} = any(${c.interestedIn})`,
     sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
     sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`,
+    // A first pass the geography indexes can answer (Phase 7e load test): wherever the
+    // candidate is, home or travel city, they must be within the viewer's own distance.
+    // It's implied by the exact rule on the next line, so it never changes who's visible;
+    // it just means only nearby people are checked one by one.
+    sql`(ST_DWithin(${c.location}::geography, ${placeOf(v)}::geography, ${v.maxDistanceKm} * 1000)
+      or ST_DWithin(${c.travelLocation}::geography, ${placeOf(v)}::geography, ${v.maxDistanceKm} * 1000))`,
     sql`ST_DWithin(${placeOf(c)}::geography, ${placeOf(v)}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
     // Deeper filters (ADR 0021): each person's dealbreakers must be met by the other.
     meetsDealbreakers(v, c),

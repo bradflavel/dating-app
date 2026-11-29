@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { redact } from "./redact";
 
@@ -22,5 +23,29 @@ describe("redact", () => {
     expect(redact("Push to a device failed with status 500")).toBe(
       "Push to a device failed with status 500",
     );
+  });
+
+  it("redacts a database error wrapped inside another library's error", () => {
+    const query = Object.assign(
+      new Error('Failed query: select * from "sessions" where "token" = $1\nparams: tok_secret'),
+      {
+        query: 'select * from "sessions" where "token" = $1',
+        params: ["tok_secret"],
+        cause: { code: "28P01" },
+      },
+    );
+    const apiError = new Error("Failed to get session", { cause: query });
+    apiError.name = "APIError";
+
+    const safe = redact(apiError) as Error;
+    expect(safe.message).toBe("Failed to get session");
+    expect(safe.name).toBe("APIError");
+    expect((safe.cause as Error).message).toBe("Database query failed (28P01)");
+    // What console.error would print, causes included.
+    expect(inspect(safe, { depth: 10 })).not.toContain("tok_secret");
+    expect(inspect(apiError, { depth: 10 })).toContain("tok_secret"); // the test's premise
+    // Errors with nothing to hide are passed through unchanged.
+    const plain = new Error("Push failed", { cause: new Error("timeout") });
+    expect(redact(plain)).toBe(plain);
   });
 });
