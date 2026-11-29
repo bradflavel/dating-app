@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
@@ -12,19 +13,17 @@ import { getFilters, listDiscover, touchActivity } from "@/discovery/data";
 import { SORTS } from "@/discovery/options";
 import { countFilterSettings } from "@/discovery/filters";
 import { isDemoTester } from "@/discovery/testers";
+import { countDiscoverSearch } from "@/discovery/search-limit";
+import { logTiming } from "@/logging/timing";
 import { discoverParamsSchema } from "@/discovery/validation";
 import { likeAllowance } from "@/likes/data";
 import { LIKE_WINDOW_HOURS } from "@/likes/options";
 import { getTravel } from "@/premium/travel";
 import { onboardingStatus } from "@/profile/guard";
 import { SHOW_ME, showMeFor } from "@/profile/options";
-import { consumeRateLimit } from "@/rate-limit";
 import { SortSelect } from "./sort-select";
 
 export const metadata: Metadata = { title: "Discover" };
-
-/** Searches per person per hour. Generous for real use, a brake on scraping (ADR 0020). */
-const SEARCHES_PER_HOUR = 120;
 
 export default function DiscoverPage({ searchParams }: PageProps<"/discover">) {
   return (
@@ -48,7 +47,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   if (next) redirect(`/onboarding/${next}`);
 
   const { sort, page, first } = discoverParamsSchema.parse(await searchParams);
-  const limit = await consumeRateLimit(`discover:${user.id}`, SEARCHES_PER_HOUR, 3600);
+  const limit = await countDiscoverSearch(user.id, await headers());
   if (!limit.allowed) {
     const minutes = Math.max(1, Math.ceil(limit.retryAfterSeconds / 60));
     return (
@@ -65,12 +64,17 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   const view = filters?.view ?? "list";
   // Swipe shows one undecided person at a time, so it only needs the first.
   const swipe = view === "swipe";
-  const [{ total, people }, moreFilters, allowance, travel] = await Promise.all([
-    listDiscover(viewer, { sort, pages: swipe ? 1 : page, undecided: swipe, first }),
-    countFilterSettings(user.id),
-    likeAllowance(user.id),
-    getTravel(user.id),
-  ]);
+  const [{ total, people }, moreFilters, allowance, travel] = await logTiming(
+    () =>
+      Promise.all([
+        listDiscover(viewer, { sort, pages: swipe ? 1 : page, undecided: swipe, first }),
+        countFilterSettings(user.id),
+        likeAllowance(user.id),
+        getTravel(user.id),
+      ]),
+    // Durations only, nothing about who's looking.
+    ([list], ms) => `discover: ${ms} ms, ${list.people.length} of ${list.total} people, ${view}`,
+  );
   const premium = allowance.remaining === null;
   const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
