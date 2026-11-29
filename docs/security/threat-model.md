@@ -1,6 +1,6 @@
 # Threat model
 
-- **Last reviewed:** 2026-11-28 (Phase 7a)
+- **Last reviewed:** 2026-11-29 (Phase 7d)
 - **Scope:** the deployed web app (Next.js on Vercel), its database (Neon Postgres + PostGIS), photo storage (Vercel Blob), and the services it calls (Google sign-in, Stripe, Ably, web push services).
 
 A dating app holds some of the most sensitive data people share online: who they are attracted to, where they live, what they look like, private messages and, optionally, religion and politics. Being outed, located or harassed is a realistic harm, not a theoretical one. This document lists what I'm protecting, from whom, how, and what risk remains. Each defence links to the decision record behind it.
@@ -60,6 +60,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 ### Tampering (changing data you shouldn't)
 
 - **Changing other people's data:** every write is scoped to the session user in the data layer, under row locks where a race matters (likes, matches, messages, closures, Premium syncs).
+- **Cross-site scripting:** React escapes everything it renders, and no user content goes through `dangerouslySetInnerHTML`. Behind that, a Content Security Policy stops pages loading scripts from, or sending data to, any host but this site and Ably. It's report-only until production reports show nothing legitimate would be blocked ([ADR 0034](../adr/0034-content-security-policy.md)).
 - **SQL injection:** all queries are built with Drizzle's parameterised `sql` templates. There is no string concatenation into SQL.
 - **Uploads:** photos are decoded and re-encoded on the server, with size and pixel limits, which strips all metadata (including GPS) ([ADR 0019](../adr/0019-private-photos-processed-on-the-server.md)).
 - **Premium from the browser:** impossible by design. Premium comes only from Stripe's own record, tagged with the owner and environment.
@@ -114,12 +115,13 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 ## Residual risks I accept for now
 
-| Risk                                                          | Why it's accepted                              | When it must be fixed       |
-| ------------------------------------------------------------- | ---------------------------------------------- | --------------------------- |
-| Previews start with a copy of production data                 | I'm the only real user                         | Before anyone else signs up |
-| No script-level CSP yet; XSS defence relies on React escaping | No `dangerouslySetInnerHTML` with user content | Phase 7d                    |
-| No bot protection on sign-up                                  | Google sign-in only, small scale               | Before launch               |
-| Logs kept for 1 hour (Vercel Hobby)                           | Limits investigation after the fact            | Before launch (log drain)   |
+| Risk                                                                                                        | Why it's accepted                                                                                             | When it must be fixed            |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Previews start with a copy of production data                                                               | I'm the only real user                                                                                        | Before anyone else signs up      |
+| The CSP is report-only at first                                                                             | Checking production reports before enforcing                                                                  | Phase 7d follow-up               |
+| The CSP allows inline scripts, so an injected one would run (but couldn't load code or send data elsewhere) | Nonces don't reach partially prerendered pages on Vercel ([ADR 0034](../adr/0034-content-security-policy.md)) | If Next.js and Vercel support it |
+| No bot protection on sign-up                                                                                | Google sign-in only, small scale                                                                              | Before launch                    |
+| Logs kept for 1 hour (Vercel Hobby)                                                                         | Limits investigation after the fact                                                                           | Before launch (log drain)        |
 
 ## Security review, November 2026
 

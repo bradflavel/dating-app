@@ -234,6 +234,7 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
       reportsDeleted: 0,
       photoFilesDeleted: 0,
       runsForgotten: 0,
+      cspReportsForgotten: 0,
     });
     expect(await isMatched(alex.id, maya.id)).toBe(false);
     expect(await (await call("Bearer a-long-random-test-secret")).json()).toEqual({
@@ -244,6 +245,7 @@ describe.skipIf(!adminUrl)("closure instead of ghosting (real Postgres)", () => 
       reportsDeleted: 0,
       photoFilesDeleted: 0,
       runsForgotten: 0,
+      cspReportsForgotten: 0,
     });
   });
 });

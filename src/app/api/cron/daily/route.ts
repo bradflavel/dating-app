@@ -4,6 +4,7 @@ import { sendReminders } from "@/chat/reminders";
 import { billingConfigured } from "@/env";
 import { sendSearchAlerts } from "@/premium/searches";
 import { refreshLapsed } from "@/premium/sync";
+import { forgetOldViolations } from "@/ops/csp-reports";
 import { forgetOldRuns, recordRun } from "@/ops/jobs";
 import { deleteOldReports, deleteOrphanedPhotoFiles } from "@/ops/retention";
 
@@ -40,6 +41,7 @@ export async function GET(request: Request) {
     photoFilesDeleted:
       process.env.VERCEL_ENV === "production" ? await deleteOrphanedPhotoFiles() : 0,
     runsForgotten: await forgetOldRuns(),
+    cspReportsForgotten: await forgetOldViolations(),
   }));
   return Response.json(summary);
 }

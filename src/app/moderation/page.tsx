@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { dismiss, lift, suspend } from "@/moderation/actions";
 import { requireModerator } from "@/moderation/access";
 import { listOpenReports, listSuspended, type QueueItem } from "@/moderation/data";
+import { recentViolations } from "@/ops/csp-reports";
 import { recentRuns } from "@/ops/jobs";
 import { REPORT_REASONS } from "@/safety/options";
 
@@ -33,10 +34,11 @@ export default function ModerationPage() {
 
 async function Queue() {
   await requireModerator();
-  const [open, suspended, runs] = await Promise.all([
+  const [open, suspended, runs, violations] = await Promise.all([
     listOpenReports(),
     listSuspended(),
     recentRuns(),
+    recentViolations(),
   ]);
 
   return (
@@ -86,6 +88,7 @@ async function Queue() {
         )}
       </section>
       <JobRuns runs={runs} />
+      <PolicyReports violations={violations} />
     </>
   );
 }
@@ -227,6 +230,40 @@ function JobRuns({ runs }: { runs: Awaited<ReturnType<typeof recentRuns>> }) {
                     .join(" · ")}
                 </span>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Content Security Policy violations browsers reported in the last 30 days (ADR 0034).
+ * While the policy is report-only, this is how to tell whether it's safe to enforce.
+ */
+function PolicyReports({
+  violations,
+}: {
+  violations: Awaited<ReturnType<typeof recentViolations>>;
+}) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="csp-heading">
+      <h2 id="csp-heading" className="text-heading-s text-fg font-semibold">
+        Security policy reports
+      </h2>
+      {violations.length === 0 ? (
+        <p className="text-body-s text-fg-muted">No violations reported in the last 30 days.</p>
+      ) : (
+        <ul className="bg-surface border-border divide-border divide-y rounded-xl border">
+          {violations.map((v) => (
+            <li key={v.id} className="flex flex-col gap-0.5 px-4 py-3">
+              <span className="text-body-s text-fg font-semibold">
+                {v.directive} blocked {v.blocked}
+              </span>
+              <span className="text-caption text-fg-muted">
+                {v.page} · {v.count}× · last {when.format(v.lastSeen)}
+              </span>
             </li>
           ))}
         </ul>

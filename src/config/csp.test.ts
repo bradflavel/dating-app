@@ -1,0 +1,50 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { cspDirectives, cspHeader } from "./csp";
+import { securityHeaders } from "./security-headers";
+
+describe("Content Security Policy (ADR 0034)", () => {
+  const policy = cspDirectives();
+
+  it("runs scripts only from this site or inline, never from another host", () => {
+    expect(policy["script-src"]).toEqual(["'self'", "'unsafe-inline'"]);
+  });
+
+  it("allows eval only in development", () => {
+    expect(policy["script-src"]).not.toContain("'unsafe-eval'");
+    expect(cspDirectives(true)["script-src"]).toContain("'unsafe-eval'");
+  });
+
+  it("keeps connections, images and fonts to this site (plus Ably for real-time)", () => {
+    expect(policy["default-src"]).toEqual(["'self'"]);
+    expect(policy["connect-src"][0]).toBe("'self'");
+    expect(policy["connect-src"].slice(1).every((h) => /ably/.test(h))).toBe(true);
+    expect(policy["img-src"]).toEqual(["'self'", "blob:", "data:"]);
+    expect(policy["font-src"]).toEqual(["'self'"]);
+  });
+
+  it("blocks framing, plugins, base hijacking and foreign form targets", () => {
+    expect(policy["frame-ancestors"]).toEqual(["'none'"]);
+    expect(policy["frame-src"]).toEqual(["'none'"]);
+    expect(policy["object-src"]).toEqual(["'none'"]);
+    expect(policy["base-uri"]).toEqual(["'self'"]);
+    expect(policy["form-action"]).toEqual(["'self'"]);
+  });
+
+  it("reports violations to the app's own endpoint", () => {
+    expect(policy["report-uri"]).toEqual(["/api/csp-report"]);
+  });
+
+  it("is written as one header line", () => {
+    expect(cspHeader()).toMatch(/^default-src 'self'; script-src 'self' 'unsafe-inline';/);
+    expect(cspHeader()).not.toContain("\n");
+  });
+
+  it("is sent on every response, report-only while the short policy stays enforced", () => {
+    const value = (key: string) => securityHeaders.find((h) => h.key === key)?.value;
+    expect(value("Content-Security-Policy-Report-Only")).toBe(cspHeader());
+    expect(value("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    );
+  });
+});
