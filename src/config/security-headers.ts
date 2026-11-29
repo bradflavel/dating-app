@@ -1,18 +1,28 @@
+import { cspHeader } from "./csp";
+
 /**
- * HTTP security headers applied to every response (see next.config.ts).
+ * HTTP security headers applied to every response (see next.config.ts), including
+ * prerendered pages served from Vercel's cache.
  *
- * The full Content-Security-Policy, with a nonce for scripts, is set per request by
- * src/proxy.ts (src/config/csp.ts, ADR 0034). This shorter policy stays on every
- * response because it's the only one on API routes and static files; where both are
- * sent, the browser applies both.
+ * The full Content Security Policy (src/config/csp.ts, ADR 0034) is report-only at
+ * first: browsers report what it would block to /api/csp-report, and the short policy
+ * below (framing, plugins, <base>) stays enforced. Switching CSP_MODE to "enforce"
+ * makes the full policy the enforced one.
  */
 export type SecurityHeader = { key: string; value: string };
 
+export const CSP_MODE = "report" as "report" | "enforce";
+
+const BASELINE_CSP = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
+const fullCsp = cspHeader(process.env.NODE_ENV === "development");
+
 export const securityHeaders: SecurityHeader[] = [
-  {
-    key: "Content-Security-Policy",
-    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
-  },
+  ...(CSP_MODE === "enforce"
+    ? [{ key: "Content-Security-Policy", value: fullCsp }]
+    : [
+        { key: "Content-Security-Policy", value: BASELINE_CSP },
+        { key: "Content-Security-Policy-Report-Only", value: fullCsp },
+      ]),
   // Legacy fallback for browsers that ignore CSP frame-ancestors.
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
