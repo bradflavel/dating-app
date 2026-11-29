@@ -4,9 +4,19 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon } from "@/components/icons";
-import { DEMO_BATCH, MAX_DEMO_PROFILES, countDemoProfiles, demoMatchesWaiting } from "@/demo/seed";
+import {
+  CROWD_BATCH,
+  CROWD_POOL_SIZE,
+  DEMO_BATCH,
+  MAX_CROWD,
+  MAX_DEMO_PROFILES,
+  countDemoProfiles,
+  crowdAllowed,
+  crowdSize,
+  demoMatchesWaiting,
+} from "@/demo/seed";
 import { isDemoTester } from "@/discovery/testers";
-import { DemoControls } from "./demo-controls";
+import { CrowdControls, DemoControls } from "./demo-controls";
 
 export const metadata: Metadata = { title: "Demo profiles", robots: { index: false } };
 
@@ -29,9 +39,10 @@ export default function DemoPage() {
 async function Demo() {
   const user = await requireUser();
   if (!isDemoTester(user.email)) notFound();
-  const [count, waiting] = await Promise.all([
+  const [count, waiting, crowd] = await Promise.all([
     countDemoProfiles(),
     demoMatchesWaiting({ id: user.id, email: user.email }),
+    crowdAllowed() ? crowdSize() : Promise.resolve(0),
   ]);
   return (
     <>
@@ -58,6 +69,29 @@ async function Demo() {
         don&rsquo;t count.
       </p>
       <DemoControls canCreate={count + DEMO_BATCH <= MAX_DEMO_PROFILES} canRemove={count > 0} />
+      <section className="border-border flex flex-col gap-3 border-t pt-6">
+        <h2 className="text-heading-s text-fg font-semibold">Crowd</h2>
+        {crowdAllowed() ? (
+          <>
+            <p className="text-body-m text-fg-muted">
+              A crowd tries the app at a realistic size: up to {MAX_CROWD.toLocaleString("en")} fake
+              people around you, added {CROWD_BATCH.toLocaleString("en")} at a time. They have a mix
+              of ages, filters and interests, like and chat with each other, and about 1 in 100
+              likes you. Like other demo profiles, only testers see them. Their photos come from{" "}
+              {CROWD_POOL_SIZE} shared gradients.
+            </p>
+            <p className="text-body-m text-fg font-semibold">
+              The crowd has {crowd.toLocaleString("en")} of at most {MAX_CROWD.toLocaleString("en")}{" "}
+              people.
+            </p>
+            <CrowdControls size={crowd} max={MAX_CROWD} />
+          </>
+        ) : (
+          <p className="text-body-m text-fg-muted">
+            Only available on preview deployments, which have their own database.
+          </p>
+        )}
+      </section>
     </>
   );
 }

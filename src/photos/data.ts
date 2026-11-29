@@ -1,4 +1,5 @@
 import "server-only";
+import { CROWD_PREFIX, crowdPhotoPath } from "@/demo/crowd";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
@@ -171,5 +172,9 @@ export async function getPhotoFile(viewer: Viewer, photoId: string, variant: Pho
     .from(photos)
     .where(eq(photos.id, photoId));
   if (!photo || !(await canViewPhotos(viewer, photo.ownerId))) return null;
-  return photoStorage().get(photoPath(photoId, variant));
+  // Load-test crowd photos share a small pool of generated images (src/demo/crowd.ts).
+  const path = photo.ownerId.startsWith(CROWD_PREFIX)
+    ? crowdPhotoPath(photoId, variant)
+    : photoPath(photoId, variant);
+  return photoStorage().get(path);
 }

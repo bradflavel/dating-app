@@ -7,7 +7,9 @@ import { alertsOn, checkAlert } from "@/premium/searches";
 import { consumeRateLimit } from "@/rate-limit";
 import {
   ageDemoChats,
+  clearCrowd,
   createDemoProfiles,
+  growCrowd,
   DemoSeedError,
   makeDemosLikeTester,
   removeDemoProfiles,
@@ -101,6 +103,31 @@ export async function runSearchAlert(): Promise<DemoResult> {
           ? "Nobody new fits your search since the last check."
           : `${fresh} new ${fresh === 1 ? "person fits" : "people fit"} your search. If notifications are on, you've been sent one.`,
     };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Adds 5,000 load-test crowd people around you (previews only, Phase 7e). */
+export async function addCrowd(): Promise<DemoResult> {
+  try {
+    const user = await requireTester();
+    const size = await growCrowd(user.id);
+    refresh();
+    return { message: `The crowd now has ${size.toLocaleString("en")} people.` };
+  } catch (error) {
+    if (error instanceof DemoSeedError) return { error: error.message };
+    throw error;
+  }
+}
+
+export async function removeCrowdAction(): Promise<DemoResult> {
+  try {
+    await requireTester();
+    const removed = await clearCrowd();
+    refresh();
+    return { message: `Removed ${removed.toLocaleString("en")} crowd people.` };
   } catch (error) {
     if (error instanceof DemoSeedError) return { error: error.message };
     throw error;

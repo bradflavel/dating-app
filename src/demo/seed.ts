@@ -1,7 +1,6 @@
 import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, like, sql, type AnyColumn } from "drizzle-orm";
-import sharp from "sharp";
 import { hasPremium } from "@/premium/data";
 import { getDb } from "@/db/client";
 import {
@@ -29,6 +28,16 @@ import {
   type Gender,
 } from "@/profile/options";
 import { ageOn } from "@/profile/validation";
+import {
+  addCrowdBatch,
+  CROWD_BATCH,
+  CROWD_POOL_SIZE,
+  countCrowd,
+  crowdPoolFiles,
+  gradientPng,
+  MAX_CROWD,
+  removeCrowd,
+} from "./crowd";
 
 /**
  * Fake profiles for trying Discover on a real deployment (ADR 0020). They're flagged
@@ -118,19 +127,7 @@ function birthdateForAge(age: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** A clearly artificial photo: a two-colour gradient with a soft circle. */
-async function gradientPhoto(): Promise<Buffer> {
-  const hue = randomInt(360);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="hsl(${hue},75%,72%)"/>
-      <stop offset="1" stop-color="hsl(${(hue + 50) % 360},55%,38%)"/>
-    </linearGradient></defs>
-    <rect width="900" height="1200" fill="url(#g)"/>
-    <circle cx="${between(250, 650)}" cy="${between(350, 850)}" r="${between(140, 260)}" fill="white" fill-opacity="0.18"/>
-  </svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-}
+const gradientPhoto = () => gradientPng(randomInt(360), 900, 1200);
 
 type Tester = {
   gender: Gender;
@@ -159,11 +156,12 @@ async function testerProfile(userId: string): Promise<Tester | null> {
   return { ...rest, location: travelling && travelLocation ? travelLocation : row.location };
 }
 
+/** Hand-made demo profiles only; the load-test crowd is counted separately. */
 export async function countDemoProfiles(): Promise<number> {
   const [row] = await getDb()
     .select({ n: sql<number>`count(*)::int` })
     .from(profiles)
-    .where(eq(profiles.isDemo, true));
+    .where(and(eq(profiles.isDemo, true), like(profiles.userId, `${ID_PREFIX}%`)));
   return row.n;
 }
 
@@ -349,4 +347,47 @@ export async function makeDemosLikeTester(tester: Viewer): Promise<number> {
       .onConflictDoNothing();
   }
   return chosen.length;
+}
+
+/**
+ * The load-test crowd (src/demo/crowd.ts, Phase 7e), for trying the app at a realistic
+ * size. Previews and local only: a preview has its own database branch, deleted when its
+ * pull request closes, so the crowd never reaches production's data.
+ */
+export const crowdAllowed = () => process.env.VERCEL_ENV !== "production";
+
+export { CROWD_BATCH, CROWD_POOL_SIZE, MAX_CROWD };
+
+export const crowdSize = () => countCrowd(getDb());
+
+/** Adds a batch of crowd people around the tester. Returns the crowd's new size. */
+export async function growCrowd(testerId: string): Promise<number> {
+  if (!crowdAllowed()) throw new DemoSeedError("The crowd is only for preview deployments.");
+  const tester = await testerProfile(testerId);
+  if (!tester) throw new DemoSeedError("Finish onboarding (including location) first.");
+  if ((await crowdSize()) >= MAX_CROWD) {
+    throw new DemoSeedError(`The crowd already has ${MAX_CROWD.toLocaleString("en")} people.`);
+  }
+  // The shared photo pool, written once per deployment's storage.
+  const storage = photoStorage();
+  const exists = async (path: string) => {
+    const file = await storage.get(path);
+    await file?.body.cancel();
+    return Boolean(file);
+  };
+  const files = await crowdPoolFiles();
+  if (!(await exists(files[files.length - 1].path))) {
+    for (const file of files) {
+      if (!(await exists(file.path))) await storage.put(file.path, file.body, "image/webp");
+    }
+  }
+  return addCrowdBatch(getDb(), {
+    centre: { lat: tester.location.y, lng: tester.location.x },
+    likedUserId: testerId,
+  });
+}
+
+export async function clearCrowd(): Promise<number> {
+  if (!crowdAllowed()) throw new DemoSeedError("The crowd is only for preview deployments.");
+  return removeCrowd(getDb());
 }
