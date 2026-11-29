@@ -122,6 +122,10 @@ const ROUTES: Record<string, { rule: string; mustContain: RegExp }> = {
     rule: "Session required, then getPhotoFile, which checks canViewPhotos",
     mustContain: /getCurrentUser[\s\S]*getPhotoFile/,
   },
+  "app/api/csp-report/route.ts": {
+    rule: "Public (browsers post without signing in); stores only counts, with a size cap",
+    mustContain: /MAX_BODY[\s\S]*recordViolations/,
+  },
   "app/premium/return/route.ts": {
     rule: "Session required; only re-reads this person's subscription",
     mustContain: /getCurrentUser/,
