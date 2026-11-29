@@ -84,13 +84,15 @@ Every Premium check is in the data layer, next to the feature's other rules ([AD
 
 ## Services and machines
 
-| Rule                                                                 | Enforced in                                  | Tested by                                          |
-| -------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------- |
-| A real-time token can only subscribe to the person's own channel     | `tokenRequestFor` (`src/realtime/server.ts`) | `notify.integration.test.ts`                       |
-| The daily job needs `CRON_SECRET`, compared in constant time         | `/api/cron/daily`                            | `closure.integration.test.ts` and the static check |
-| Stripe webhooks are verified by signature before anything else       | `/api/stripe/webhook`                        | `premium.integration.test.ts` and the static check |
-| Push endpoints must be known push services (no SSRF)                 | `src/push/endpoints.ts`                      | `notify.integration.test.ts`                       |
-| Deleting an account never cancels another environment's subscription | `deleteAccount`                              | `account.integration.test.ts`                      |
+| Rule                                                                       | Enforced in                                  | Tested by                                              |
+| -------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| A real-time token can only subscribe to the person's own channel           | `tokenRequestFor` (`src/realtime/server.ts`) | `notify.integration.test.ts`                           |
+| The daily job needs `CRON_SECRET`, compared in constant time               | `/api/cron/daily`                            | `closure.integration.test.ts` and the static check     |
+| Stripe webhooks are verified by signature before anything else             | `/api/stripe/webhook`                        | `premium.integration.test.ts` and the static check     |
+| Push endpoints must be known push services (no SSRF)                       | `src/push/endpoints.ts`                      | `notify.integration.test.ts`                           |
+| Deleting an account never cancels another environment's subscription       | `deleteAccount`                              | `account.integration.test.ts`                          |
+| Anyone can post policy reports, but only counts are stored, with size caps | `/api/csp-report`                            | `csp-reports.integration.test.ts` and the static check |
+| Only moderators see policy reports                                         | `requireModerator` on the moderation page    | static checks                                          |
 
 ## Proving the tests catch regressions
 

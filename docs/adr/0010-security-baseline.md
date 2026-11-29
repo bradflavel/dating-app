@@ -1,6 +1,6 @@
 # 0010. Security baseline for Phase 1
 
-- **Status:** Accepted
+- **Status:** Accepted. Amended by [0034](0034-content-security-policy.md) (script-level CSP)
 - **Date:** 2026-11-22
 
 ## Context
