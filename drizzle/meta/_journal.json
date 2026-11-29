@@ -155,6 +155,13 @@
       "when": 1795920335989,
       "tag": "0021_geography_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795940650053,
+      "tag": "0022_preferences_and_search",
+      "breakpoints": true
     }
   ]
 }

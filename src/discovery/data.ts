@@ -24,7 +24,13 @@ import {
   profileInterests,
   profiles,
 } from "@/db/schema";
-import { gendersFor, personalityType, type ShowMe } from "@/profile/options";
+import {
+  gendersFor,
+  personalityType,
+  SHOW_ME_VALUES,
+  type Gender,
+  type ShowMe,
+} from "@/profile/options";
 import { distanceLabel } from "./distance";
 import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
 import { matchesFilter, meetsDealbreakers, preferencesMatched } from "./filter-sql";
@@ -41,12 +47,15 @@ import { blockedBetween, suspended } from "@/safety/sql";
 import { isDemoTester } from "./testers";
 
 /**
- * Discover (ADR 0012, ADR 0020). One rule decides who can see whom, `mutuallyVisible`,
- * and everything else (the list, profile pages, photo access) goes through it.
+ * Discover (ADR 0012, ADR 0020, ADR 0037). One rule decides who a viewer finds,
+ * `inSearch`, and everything else (the list, profile pages, photo access) goes through it.
  *
- * Two people see each other only if each fits the other's filters: gender both ways,
- * age both ways, and within both people's distance. There is no hidden score; the order
- * is whichever sort the viewer picked.
+ * Everyone has stable preferences (who they're open to) and a search (what they're
+ * browsing now, which starts as their preferences). The viewer finds people within their
+ * search. Gender always works both ways. With "respect their preferences" ticked, the
+ * default, the other person's age and distance preferences must fit the viewer too.
+ * Changing a search never changes who finds you. There is no hidden score; the order is
+ * whichever sort the viewer picked.
  */
 
 /** Who is looking. Testers (DEMO_TESTER_EMAILS) also see demo profiles. */
@@ -59,6 +68,14 @@ const f = alias(discoveryFilters, "f");
 
 const ageOf = (birthdate: SQLWrapper) =>
   sql<number>`extract(year from age(current_date, ${birthdate}))::int`;
+
+/** The viewer's search, which is their preferences wherever they haven't changed it. */
+const search = {
+  genders: sql`coalesce(${v.searchGenders}, ${v.interestedIn})`,
+  ageMin: sql`coalesce(${v.searchAgeMin}, ${v.ageMin})`,
+  ageMax: sql`coalesce(${v.searchAgeMax}, ${v.ageMax})`,
+  km: sql<number>`coalesce(${v.searchDistanceKm}, ${v.maxDistanceKm})`,
+};
 
 /**
  * Whether someone is in travel mode right now (ADR 0029): a travel city is set and they
@@ -102,8 +119,16 @@ function neverHidden(): SQL {
 const recentlyActive = sql`${c.lastActiveAt} > now() - make_interval(days => ${INACTIVE_AFTER_DAYS})`;
 const hasPhoto = sql`exists (select 1 from ${photos} where ${photos.userId} = ${c.userId})`;
 
-/** The visibility rule. `v` is the viewer's profile, `c` the candidate's. */
-function mutuallyVisible(viewer: Viewer): SQL {
+/**
+ * Whether the viewer fits the candidate's preferences: gender, age and distance. Gender
+ * is always required (ADR 0037); age and distance only while the viewer respects them.
+ */
+const fitsTheirAge = sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`;
+const withinTheirDistance = sql`ST_DWithin(${placeOf(c)}::geography, ${placeOf(v)}::geography, ${c.maxDistanceKm} * 1000)`;
+const fitsTheirPreferences = sql<boolean>`(${v.gender} = any(${c.interestedIn}) and ${fitsTheirAge} and ${withinTheirDistance})`;
+
+/** The visibility rule: who the viewer finds. `v` is the viewer's profile, `c` the candidate's. */
+function inSearch(viewer: Viewer): SQL {
   return and(
     eq(v.userId, viewer.id),
     isNotNull(v.onboardingCompletedAt),
@@ -112,17 +137,21 @@ function mutuallyVisible(viewer: Viewer): SQL {
     isNotNull(c.onboardingCompletedAt),
     recentlyActive,
     hasPhoto,
+    // Gender works both ways, always: nobody is shown to people of a gender they aren't
+    // open to, whatever anyone's search says (ADR 0037).
     sql`${c.gender} = any(${v.interestedIn})`,
+    sql`${c.gender} = any(${search.genders})`,
     sql`${v.gender} = any(${c.interestedIn})`,
-    sql`${ageOf(c.birthdate)} between ${v.ageMin} and ${v.ageMax}`,
-    sql`${ageOf(v.birthdate)} between ${c.ageMin} and ${c.ageMax}`,
+    sql`${ageOf(c.birthdate)} between ${search.ageMin} and ${search.ageMax}`,
+    sql`(not ${v.respectPreferences} or ${fitsTheirAge})`,
     // A first pass the geography indexes can answer (Phase 7e load test): wherever the
-    // candidate is, home or travel city, they must be within the viewer's own distance.
+    // candidate is, home or travel city, they must be within the viewer's search distance.
     // It's implied by the exact rule on the next line, so it never changes who's visible;
     // it just means only nearby people are checked one by one.
-    sql`(ST_DWithin(${c.location}::geography, ${placeOf(v)}::geography, ${v.maxDistanceKm} * 1000)
-      or ST_DWithin(${c.travelLocation}::geography, ${placeOf(v)}::geography, ${v.maxDistanceKm} * 1000))`,
-    sql`ST_DWithin(${placeOf(c)}::geography, ${placeOf(v)}::geography, least(${v.maxDistanceKm}, ${c.maxDistanceKm}) * 1000)`,
+    sql`(ST_DWithin(${c.location}::geography, ${placeOf(v)}::geography, ${search.km} * 1000)
+      or ST_DWithin(${c.travelLocation}::geography, ${placeOf(v)}::geography, ${search.km} * 1000))`,
+    sql`ST_DWithin(${placeOf(c)}::geography, ${placeOf(v)}::geography,
+      (case when ${v.respectPreferences} then least(${search.km}, ${c.maxDistanceKm}) else ${search.km} end) * 1000)`,
     // Deeper filters (ADR 0021): each person's dealbreakers must be met by the other.
     meetsDealbreakers(v, c),
     meetsDealbreakers(c, v),
@@ -147,7 +176,7 @@ const matchedPair = sql`exists (
  */
 function canSee(viewer: Viewer): SQL {
   return or(
-    mutuallyVisible(viewer),
+    inSearch(viewer),
     and(eq(v.userId, viewer.id), ne(c.userId, v.userId), neverHidden(), matchedPair),
     premiumLiker(viewer),
   )!;
@@ -155,7 +184,7 @@ function canSee(viewer: Viewer): SQL {
 
 /** Who the viewer can like, pass on or undo a pass on: Discover's rule, plus likers with Premium. */
 function canDecide(viewer: Viewer): SQL {
-  return or(mutuallyVisible(viewer), premiumLiker(viewer))!;
+  return or(inSearch(viewer), premiumLiker(viewer))!;
 }
 
 const viewerLiked = sql`exists (select 1 from ${likes} l where l.liker_id = ${v.userId} and l.liked_id = ${c.userId})`;
@@ -201,8 +230,10 @@ export type DiscoverPerson = {
   relation: Relation;
   /** The city they're visiting in travel mode, so nobody mistakes them for a local. */
   visiting: string | null;
-  /** Whether you fit each other's filters. Only "Likes you" lists people who might not. */
-  fitsBothWays: boolean;
+  /** Whether you fit their preferences (gender, age, distance) as well as they fit your search. */
+  fitsTheirPreferences: boolean;
+  /** They've liked you (only ever listed in "Likes you", which needs Premium). */
+  likedYou: boolean;
 };
 
 /** The travel city's key while someone is travelling, otherwise null. */
@@ -258,7 +289,7 @@ export async function countNewSince(viewer: Viewer, since: Date): Promise<number
     .innerJoin(c, sql`true`)
     .where(
       and(
-        mutuallyVisible(viewer),
+        inSearch(viewer),
         sql`${relation} = 'none'`,
         sql`${c.onboardingCompletedAt} > ${since.toISOString()}`,
       ),
@@ -300,11 +331,7 @@ export async function listDiscover(
   const db = getDb();
   const where = likers
     ? likesYou(viewer)
-    : and(
-        mutuallyVisible(viewer),
-        resultOptions,
-        undecided ? sql`${relation} = 'none'` : undefined,
-      )!;
+    : and(inSearch(viewer), resultOptions, undecided ? sql`${relation} = 'none'` : undefined)!;
   // `first` only moves someone who's already in the results to the front.
   const order = [
     ...(first ? [desc(sql`${c.userId} = ${first}`)] : []),
@@ -326,7 +353,10 @@ export async function listDiscover(
       isDemo: c.isDemo,
       relation,
       visiting: visitingKey(c),
-      fitsBothWays: likers ? sql<boolean>`${mutuallyVisible(viewer)}` : sql<boolean>`true`,
+      fitsTheirPreferences: likers
+        ? sql<boolean>`(${inSearch(viewer)}) and ${fitsTheirPreferences}`
+        : fitsTheirPreferences,
+      likedYou: likers ? sql<boolean>`true` : sql<boolean>`false`,
     })
     .from(v)
     .innerJoin(c, sql`true`)
@@ -350,7 +380,8 @@ export async function listDiscover(
       isDemo: r.isDemo,
       relation: r.relation,
       visiting: cityLabel(r.visiting),
-      fitsBothWays: r.fitsBothWays,
+      fitsTheirPreferences: r.fitsTheirPreferences,
+      likedYou: r.likedYou,
     })),
   };
 }
@@ -379,7 +410,7 @@ export async function isVisibleTo(viewer: Viewer, ownerId: string): Promise<bool
     .select({ id: c.userId })
     .from(v)
     .innerJoin(c, sql`true`)
-    .where(and(mutuallyVisible(viewer), eq(c.userId, ownerId)));
+    .where(and(inSearch(viewer), eq(c.userId, ownerId)));
   return Boolean(row);
 }
 
@@ -415,11 +446,12 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
       profile: c,
       age: ageOf(c.birthdate),
       meters,
-      viewerMaxDistanceKm: v.maxDistanceKm,
+      viewerSearchKm: search.km,
+      fitsThem: fitsTheirPreferences,
       matched: sql<boolean>`${matchedPair}`,
       liked: sql<boolean>`${viewerLiked}`,
       passed: sql<boolean>`${viewerPassed}`,
-      discoverable: sql<boolean>`${mutuallyVisible(viewer)}`,
+      discoverable: sql<boolean>`${inSearch(viewer)}`,
       decidable: sql<boolean>`${canDecide(viewer)}`,
       likedYou: sql<boolean>`${likedViewerAt} is not null`,
       visiting: visitingKey(c),
@@ -472,7 +504,9 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     age: row.age,
     distance: distanceLabel(row.meters),
     visiting: cityLabel(row.visiting),
-    viewerMaxDistanceKm: row.viewerMaxDistanceKm as DistanceKm,
+    viewerSearchKm: row.viewerSearchKm as DistanceKm,
+    /** Whether the viewer fits this person's preferences (gender, age and distance). */
+    fitsTheirPreferences: row.fitsThem,
     isDemo: p.isDemo,
     photoIds: photoRows.map((r) => r.id),
     interests: theirInterests.map((i) => i.label),
@@ -481,7 +515,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     matched: row.matched,
     liked: row.liked,
     passed: row.passed,
-    /** Still shown in Discover (a match whose filters changed may not be). */
+    /** In the viewer's search now (a match or a liker may not be). */
     discoverable: row.discoverable,
     /** Can be liked, passed on or un-passed: in Discover, or a liker with Premium. */
     decidable: row.decidable,
@@ -500,23 +534,68 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
   };
 }
 
-/** The viewer's own Discover filters. */
+/** Search genders must stay within your preferences (ADR 0037). */
+export class OutsidePreferencesError extends Error {
+  constructor() {
+    super("Add them to your preferences first: you can only search for people you're open to.");
+  }
+}
+
+const within = (genders: readonly Gender[], allowed: readonly Gender[]) =>
+  genders.every((g) => allowed.includes(g));
+
+/** Which "Show me" choices a search can use: those within someone's preferences. */
+export const searchChoicesFor = (preferred: readonly Gender[]) =>
+  SHOW_ME_VALUES.filter((choice) => within(gendersFor(choice), preferred));
+
+/**
+ * The viewer's search, as Discover uses it: their preferences wherever they haven't
+ * changed it, and their preferences alongside (ADR 0037).
+ */
 export async function getFilters(userId: string) {
   const [row] = await getDb()
     .select({
-      interestedIn: profiles.interestedIn,
-      ageMin: profiles.ageMin,
-      ageMax: profiles.ageMax,
-      maxDistanceKm: profiles.maxDistanceKm,
+      preferences: {
+        interestedIn: profiles.interestedIn,
+        ageMin: profiles.ageMin,
+        ageMax: profiles.ageMax,
+        maxDistanceKm: profiles.maxDistanceKm,
+      },
+      searchGenders: profiles.searchGenders,
+      searchAgeMin: profiles.searchAgeMin,
+      searchAgeMax: profiles.searchAgeMax,
+      searchDistanceKm: profiles.searchDistanceKm,
+      respectPreferences: profiles.respectPreferences,
       hideLiked: profiles.hideLikedInDiscover,
       showPassed: profiles.showPassedInDiscover,
       view: profiles.discoverView,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));
-  return row ? { ...row, maxDistanceKm: row.maxDistanceKm as DistanceKm } : null;
+  if (!row) return null;
+  const p = row.preferences;
+  const genders =
+    row.searchGenders && within(row.searchGenders, p.interestedIn)
+      ? row.searchGenders
+      : p.interestedIn;
+  return {
+    interestedIn: genders,
+    ageMin: row.searchAgeMin ?? p.ageMin,
+    ageMax: row.searchAgeMax ?? p.ageMax,
+    maxDistanceKm: (row.searchDistanceKm ?? p.maxDistanceKm) as DistanceKm,
+    respectPreferences: row.respectPreferences,
+    hideLiked: row.hideLiked,
+    showPassed: row.showPassed,
+    view: row.view,
+    preferences: { ...p, maxDistanceKm: p.maxDistanceKm as DistanceKm },
+  };
 }
 
+/**
+ * Saves the viewer's search. It never changes their preferences, so it never changes who
+ * finds them. A "Show me" outside their preferences is refused, or with `clamp` (used by
+ * saved searches made before a preferences change) replaced by the preferences.
+ */
 export async function saveFilters(
   userId: string,
   input: {
@@ -524,19 +603,55 @@ export async function saveFilters(
     ageMin: number;
     ageMax: number;
     maxDistanceKm: DistanceKm;
+    respectPreferences?: boolean;
     hideLiked?: boolean;
     showPassed?: boolean;
   },
+  { clamp = false }: { clamp?: boolean } = {},
 ): Promise<void> {
+  const [own] = await getDb()
+    .select({ interestedIn: profiles.interestedIn })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  if (!own) return;
+  const wanted = gendersFor(input.showMe);
+  const fits = within(wanted, own.interestedIn);
+  if (!fits && !clamp) throw new OutsidePreferencesError();
   await getDb()
     .update(profiles)
     .set({
-      interestedIn: gendersFor(input.showMe),
+      searchGenders: fits ? wanted : null,
+      searchAgeMin: input.ageMin,
+      searchAgeMax: input.ageMax,
+      searchDistanceKm: input.maxDistanceKm,
+      ...(input.respectPreferences === undefined
+        ? {}
+        : { respectPreferences: input.respectPreferences }),
+      ...(input.hideLiked === undefined ? {} : { hideLikedInDiscover: input.hideLiked }),
+      ...(input.showPassed === undefined ? {} : { showPassedInDiscover: input.showPassed }),
+      updatedAt: sql`now()`,
+    })
+    .where(eq(profiles.userId, userId));
+}
+
+/**
+ * Saves who the viewer is open to (ADR 0037). These decide who they're shown to. A search
+ * gender they're no longer open to is dropped, so a search can never reach outside them.
+ */
+export async function savePreferences(
+  userId: string,
+  input: { showMe: ShowMe; ageMin: number; ageMax: number; maxDistanceKm: DistanceKm },
+): Promise<void> {
+  const genders = gendersFor(input.showMe);
+  await getDb()
+    .update(profiles)
+    .set({
+      interestedIn: genders,
       ageMin: input.ageMin,
       ageMax: input.ageMax,
       maxDistanceKm: input.maxDistanceKm,
-      ...(input.hideLiked === undefined ? {} : { hideLikedInDiscover: input.hideLiked }),
-      ...(input.showPassed === undefined ? {} : { showPassedInDiscover: input.showPassed }),
+      searchGenders: sql`case when ${profiles.searchGenders} <@ ${sql.param(genders)}::gender[]
+        then ${profiles.searchGenders} end`,
       updatedAt: sql`now()`,
     })
     .where(eq(profiles.userId, userId));
