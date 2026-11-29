@@ -76,9 +76,9 @@ async function Demo() {
             <p className="text-body-m text-fg-muted">
               A crowd tries the app at a realistic size: up to {MAX_CROWD.toLocaleString("en")} fake
               people around you, added {CROWD_BATCH.toLocaleString("en")} at a time. They have a mix
-              of ages, filters and interests, like and chat with each other, and about 1 in 100
-              likes you. Like other demo profiles, only testers see them. Their photos come from{" "}
-              {CROWD_POOL_SIZE} shared gradients.
+              of ages, filters and interests, like and chat with each other, and some of those whose
+              filters you fit already like you. Like other demo profiles, only testers see them.
+              Their photos come from {CROWD_POOL_SIZE} shared gradients.
             </p>
             <p className="text-body-m text-fg font-semibold">
               The crowd has {crowd.toLocaleString("en")} of at most {MAX_CROWD.toLocaleString("en")}{" "}

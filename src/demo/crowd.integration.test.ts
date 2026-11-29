@@ -4,7 +4,7 @@ import { eq, like, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb, resetDbForTests } from "@/db/client";
 import { likes, photos, profiles, users } from "@/db/schema";
-import { listDiscover } from "@/discovery/data";
+import { countLikesYou, listDiscover } from "@/discovery/data";
 import { resetServerEnvForTests } from "@/env";
 import { getPhotoFile } from "@/photos/data";
 import { memoryStorage, setPhotoStorageForTests } from "@/photos/storage";
@@ -77,6 +77,11 @@ describe.skipIf(!adminUrl)("load-test crowd (real Postgres)", () => {
     const tester = await person();
     const someoneElse = await person();
     process.env.DEMO_TESTER_EMAILS = tester.email;
+    // Open to everyone, so the only filters that can hide a liker are the liker's own.
+    await getDb()
+      .update(profiles)
+      .set({ interestedIn: ["woman", "man", "nonbinary"] })
+      .where(eq(profiles.userId, tester.id));
 
     expect(await growCrowd(tester.id)).toBe(CROWD_BATCH);
     expect(await crowdSize()).toBe(CROWD_BATCH);
@@ -97,10 +102,14 @@ describe.skipIf(!adminUrl)("load-test crowd (real Postgres)", () => {
     expect(seen.total).toBeLessThan(CROWD_BATCH);
     expect((await listDiscover(someoneElse, { sort: "nearest", pages: 1 })).total).toBe(0);
 
-    // About 1 in 100 like the tester.
+    // Some like the tester, and only people who could have seen them: with the tester open
+    // to everyone, every liker is listed in "Likes you" and none is left outside.
     const likers = await getDb().select().from(likes).where(eq(likes.likedId, tester.id));
-    expect(likers.length).toBeGreaterThan(10);
-    expect(likers.length).toBeLessThan(150);
+    expect(likers.length).toBeGreaterThan(5);
+    expect(likers.length).toBeLessThan(300);
+    expect(await countLikesYou(tester)).toBe(likers.length);
+    const listed = await listDiscover(tester, { sort: "newest", pages: 20, likesYou: true });
+    expect(listed.total).toBe(likers.length);
 
     // Photos come from the shared pool, which is written once.
     expect(storage.files.size).toBe(CROWD_POOL_SIZE * 2);

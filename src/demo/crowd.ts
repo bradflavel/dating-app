@@ -29,6 +29,8 @@ export const MAX_CROWD = 20_000;
 export const CROWD_POOL_SIZE = 24;
 /** Each new crowd member likes this many random others. */
 const LIKES_EACH = 8;
+/** Share of the crowd members who could have seen the tester that like them. */
+const LIKER_SHARE = 0.05;
 /** Share of new crowd members given a match, with a short chat, with someone else. */
 const MATCH_SHARE = 0.3;
 
@@ -77,7 +79,7 @@ export type CrowdOptions = {
   /** Where the crowd lives: most within 40 km, the rest up to 150 km away. */
   centre: { lat: number; lng: number };
   count?: number;
-  /** Someone the crowd should notice: about 1% of each batch likes them. */
+  /** Someone the crowd should notice: some of those who'd see them like them. */
   likedUserId?: string;
 };
 
@@ -280,11 +282,19 @@ export async function addCrowdBatch(db: Executor, options: CrowdOptions): Promis
       from generate_series(1, 2 + floor(random() * 25)::int) where m.user_a is not null
     ) t`);
 
+  // Some of the people who could have seen them like them. A real like means you were
+  // in that person's results, so likers must be active and you must fit their filters:
+  // their gender preference, age range and distance.
   if (options.likedUserId) {
     await db.execute(sql`
       insert into likes (liker_id, liked_id)
-      select p.user_id, ${options.likedUserId} from profiles p
-      where ${inBatch} and random() < 0.01
+      select p.user_id, t.user_id from profiles p, profiles t
+      where t.user_id = ${options.likedUserId} and ${inBatch}
+        and t.gender = any(p.interested_in)
+        and extract(year from age(current_date, t.birthdate))::int between p.age_min and p.age_max
+        and ST_DWithin(p.location::geography, t.location::geography, p.max_distance_km * 1000)
+        and p.last_active_at > now() - interval '30 days'
+        and random() < ${LIKER_SHARE}
       on conflict do nothing`);
   }
   return to;
