@@ -46,14 +46,18 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
   const premium = allowance.remaining === null;
   const chips = lifestyleChips(person.lifestyle);
   const shared = person.sharedInterests;
+  // Only claims what's true: someone who liked you, or a match, may be outside the filters.
   const reasons = [
+    person.likedYou && !person.matched && `${person.firstName} liked you`,
     // Labels keep their own capitals ("AI & robotics"), so they're not lower-cased.
     shared.length > 0 && `You both like ${listOf(shared)}`,
     person.matchesYourFilters.length > 0 &&
       `Matches what you're looking for: ${listOf(person.matchesYourFilters)}`,
-    `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`,
+    person.discoverable
+      ? `${person.distance} away, within your ${person.viewerMaxDistanceKm} km`
+      : `${person.distance} away`,
     person.visiting && `${person.firstName} is visiting ${person.visiting} in travel mode`,
-    `You fit ${person.firstName}'s filters too`,
+    person.discoverable && `You fit ${person.firstName}'s filters too`,
   ].filter((r): r is string => Boolean(r));
 
   return (
@@ -135,7 +139,7 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
             <MessageIcon size={18} /> Message {person.firstName}
           </Link>
         ) : person.passed ? (
-          premium && person.discoverable ? (
+          premium && person.decidable ? (
             <UndoPassButton userId={person.userId} name={person.firstName} />
           ) : (
             <p className="text-body-m text-fg-muted text-center">

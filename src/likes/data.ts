@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { likes, matches, passes, photos, profiles } from "@/db/schema";
 import {
   countLikesYou,
+  canDecideOn,
   isVisibleTo,
   listDiscover,
   type DiscoverPerson,
@@ -73,7 +74,7 @@ export async function likePerson(
   targetId: string,
   limit = DAILY_LIKES,
 ): Promise<{ matched: boolean }> {
-  if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
+  if (!(await canDecideOn(viewer, targetId))) throw new NotAvailableError();
   const result = await getDb().transaction(async (tx) => {
     // Lock both people, always in the same order (so two likes can't deadlock). This
     // serialises the liker's likes, so the count below can't be raced, and makes two
@@ -132,7 +133,7 @@ export async function likePerson(
  * people), and they aren't told. Someone you've liked can't be passed.
  */
 export async function passPerson(viewer: Viewer, targetId: string): Promise<void> {
-  if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
+  if (!(await canDecideOn(viewer, targetId))) throw new NotAvailableError();
   const [liked] = await getDb()
     .select({ likerId: likes.likerId })
     .from(likes)
@@ -151,7 +152,7 @@ export async function passPerson(viewer: Viewer, targetId: string): Promise<void
  */
 export async function undoPass(viewer: Viewer, targetId: string): Promise<void> {
   if (!(await hasPremium(viewer.id))) throw new PremiumRequiredError();
-  if (!(await isVisibleTo(viewer, targetId))) throw new NotAvailableError();
+  if (!(await canDecideOn(viewer, targetId))) throw new NotAvailableError();
   await getDb()
     .delete(passes)
     .where(and(eq(passes.passerId, viewer.id), eq(passes.passedId, targetId)));
@@ -200,20 +201,20 @@ export async function listMatches(userId: string) {
 }
 
 /**
- * "Likes you" (ADR 0028, ADR 0031). Everyone sees how many people are waiting for an
- * answer; only Premium sees who they are. The list only has people the viewer can see
- * (so they can be liked back); `outside` says how many more are outside the viewer's
- * filters. This is the one place that decides, so no page can show people without Premium.
+ * "Likes you" (ADR 0028, ADR 0036). Everyone sees how many people are waiting for an
+ * answer; only Premium sees who they are: everyone who liked them, whatever either
+ * person's filters. This is the one place that decides, so no page can show people
+ * without Premium.
  */
 export async function likesYou(
   viewer: Viewer,
   pages = 1,
 ): Promise<
-  | { premium: false; total: number }
-  | { premium: true; total: number; outside: number; people: DiscoverPerson[] }
+  { premium: false; total: number } | { premium: true; total: number; people: DiscoverPerson[] }
 > {
-  const waiting = await countLikesYou(viewer);
-  if (!(await hasPremium(viewer.id))) return { premium: false, total: waiting };
+  if (!(await hasPremium(viewer.id))) {
+    return { premium: false, total: await countLikesYou(viewer) };
+  }
   const { total, people } = await listDiscover(viewer, { sort: "newest", pages, likesYou: true });
-  return { premium: true, total, outside: Math.max(0, waiting - total), people };
+  return { premium: true, total, people };
 }

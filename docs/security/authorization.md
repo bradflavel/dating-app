@@ -49,7 +49,7 @@ Alex is the viewer in the integration test. What Alex can do with each kind of p
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | See profile     | `canSeeProfile` / `getVisibleProfile`                                                                                               |
 | See photos      | `canViewPhotos` (`src/photos/access.ts`), via `getPhotoFile` in the photo route                                                     |
-| Like or pass    | `isVisibleTo`, checked by `likePerson` and `passPerson`                                                                             |
+| Like or pass    | `canDecideOn`, checked by `likePerson`, `passPerson` and `undoPass`: Discover's rule, or a liker with Premium                       |
 | Message         | `sendMessage`: can see them, then re-checks the match under a lock                                                                  |
 | Open chat       | `openConversation`: match plus visibility                                                                                           |
 | Block or report | `canActOn` (`src/safety/data.ts`): visible, talked to, or already blocked by you, so a harasser can't escape a report by unmatching |
@@ -63,15 +63,16 @@ Alex is the viewer in the integration test. What Alex can do with each kind of p
 
 Every Premium check is in the data layer, next to the feature's other rules ([ADR 0028](../adr/0028-premium-payments-and-entitlements.md)).
 
-| Rule                                                                               | Enforced in                                    | Tested by                                                           |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
-| Premium comes only from Stripe's own record, never the browser                     | `src/premium/sync.ts`                          | `premium.integration.test.ts`                                       |
-| One person's Checkout session can't be claimed by another                          | `syncCheckout`                                 | `premium.integration.test.ts`                                       |
-| A preview's subscription never grants Premium in production                        | environment tags in `sync.ts`                  | `premium.integration.test.ts`                                       |
-| "Likes you": everyone gets the count, only Premium gets the list                   | `likesYou` (`src/likes/data.ts`)               | authorization: "free people get the count…"                         |
-| Undo a pass, travel mode and saved searches need Premium                           | `undoPass`, `startTravel`, `saveCurrentSearch` | authorization: "undo, travel and saved searches refuse free people" |
-| Only Premium skips the daily like limit (the per-minute limit applies to everyone) | `likePerson`                                   | authorization: "only Premium skips the daily like limit"            |
-| Travel switches off when Premium ends                                              | the visibility rule                            | `extras.integration.test.ts`                                        |
+| Rule                                                                                                                                                          | Enforced in                                                     | Tested by                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Premium comes only from Stripe's own record, never the browser                                                                                                | `src/premium/sync.ts`                                           | `premium.integration.test.ts`                                            |
+| One person's Checkout session can't be claimed by another                                                                                                     | `syncCheckout`                                                  | `premium.integration.test.ts`                                            |
+| A preview's subscription never grants Premium in production                                                                                                   | environment tags in `sync.ts`                                   | `premium.integration.test.ts`                                            |
+| "Likes you": everyone gets the count, only Premium gets the list                                                                                              | `likesYou` (`src/likes/data.ts`)                                | authorization: "free people get the count…"                              |
+| With Premium, everyone who liked you can be seen, opened and liked back, whatever either person's filters; blocks, suspensions and inactivity still hide them | `premiumLiker` in the visibility rule (`src/discovery/data.ts`) | authorization: "Premium sees and can like back everyone who liked them…" |
+| Undo a pass, travel mode and saved searches need Premium                                                                                                      | `undoPass`, `startTravel`, `saveCurrentSearch`                  | authorization: "undo, travel and saved searches refuse free people"      |
+| Only Premium skips the daily like limit (the per-minute limit applies to everyone)                                                                            | `likePerson`                                                    | authorization: "only Premium skips the daily like limit"                 |
+| Travel switches off when Premium ends                                                                                                                         | the visibility rule                                             | `extras.integration.test.ts`                                             |
 
 ## Staff and testers
 

@@ -82,7 +82,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
   - travel mode uses city centres ([ADR 0029](../adr/0029-undo-and-travel-mode.md))
 - **Photos:** never public URLs. Each request is checked against the visibility rule.
 - **Sensitive answers:** shown only with consent, and never used for matching unless shown. Filtering on them requires showing your own, so a filter can't reveal a hidden answer ([ADR 0021](../adr/0021-deeper-filters-and-dealbreakers.md), [ADR 0031](../adr/0031-privacy-hardening-after-review.md)).
-- **"Likes you":** the free count doesn't follow your own filters, so changing them can't reveal who liked you.
+- **"Likes you":** the free count doesn't follow your own filters, so changing them can't reveal who liked you. Premium lists everyone who liked you, and only Premium can open their profiles, so a free user can't test whether someone liked them ([ADR 0036](../adr/0036-likes-you-shows-everyone.md)).
 - **Notifications:** never include message text or the name of anyone in an alert ([ADR 0026](../adr/0026-realtime-signals-and-push-notifications.md)).
 - **Real-time:** Ably only carries "something changed". Each browser's token can only subscribe to its own channel.
 - **Previews:** they have their own database branch and photo prefix, and their own push and real-time keys. A preview can't notify, charge or change production ([ADR 0016](../adr/0016-database-access-and-migrations.md), [ADR 0019](../adr/0019-private-photos-processed-on-the-server.md), [ADR 0028](../adr/0028-premium-payments-and-entitlements.md)).

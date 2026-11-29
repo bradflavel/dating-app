@@ -239,6 +239,7 @@ describe.skipIf(!adminUrl)("discovery (real Postgres)", () => {
         "age",
         "distance",
         "firstName",
+        "fitsBothWays",
         "isDemo",
         "photoId",
         "relation",
