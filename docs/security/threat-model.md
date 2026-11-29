@@ -99,6 +99,8 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 ### Elevation of privilege
 
+- Every authorization rule is listed in the [rulebook](authorization.md) and tested against every kind of person. Structural tests fail CI if a server action, route or page doesn't check who's asking ([ADR 0033](../adr/0033-authorization-test-suite.md)).
+
 - Moderator and demo-tester rights come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`), checked in both the pages and the actions. Moderators can see a reported person's photos only while a report is open or recently resolved, and a suspension acts on the person named in the report, never an id sent by the form.
 - Suspended people's chats are frozen: no reminders, closures or notifications name the people they talked to.
 - Premium is checked in the data layer next to each feature's other rules, not in the UI.
