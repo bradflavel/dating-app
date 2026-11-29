@@ -1,40 +1,144 @@
 # Dating App (working title)
 
-A mobile-first dating web app built around search rather than a hidden ranking: mutual filters, list, grid or swipe views, matching, real-time chat that closes politely instead of going silent, safety tools, push notifications, and a fair freemium model.
+A mobile-first dating web app built around search instead of a hidden ranking, chats that close politely instead of going silent, and privacy as a default rather than a setting.
 
-**This is a portfolio project about engineering judgement, not hand-typed code.** I built it by directing an AI coding agent (Claude Code) in the cloud: I make the product and architecture decisions, review every change, and own the result. The agent writes most of the code. What it demonstrates:
+<p>
+  <img src="docs/images/discover.webp" alt="Discover: a list of people with shared interests and distance" width="200">
+  <img src="docs/images/profile.webp" alt="A profile explaining why you're seeing this person" width="200">
+  <img src="docs/images/chat.webp" alt="A chat offering to say you're busy or close politely" width="200">
+  <img src="docs/images/filters.webp" alt="Filters: your search, with your preferences above it" width="200">
+</p>
 
-- **Design decisions and tradeoffs**, written down as [Architecture Decision Records](docs/adr/README.md)
-- **Responsible AI-assisted delivery**: feature branches, reviewed pull requests, CI gates and preview deployments ([ADR 0002](docs/adr/0002-ai-assisted-development-workflow.md))
-- **Security built in from the first commit** ([ADR 0010](docs/adr/0010-security-baseline.md))
-- **A fair, credible monetisation model**: generous free use, every filter free, and Premium for convenience only ([ADR 0013](docs/adr/0013-likes-limits-and-monetisation.md))
+**This is a portfolio project about engineering judgement, not hand-typed code.** I built it in eight days (22–29 November 2026) by directing an AI coding agent (Claude Code). I made the product and architecture decisions, tested on my phone, and reviewed and merged every change. The agent wrote most of the code. The result: 30+ reviewed pull requests, 37 [decision records](docs/adr/README.md) and 494 tests.
+
+## What's different about it
+
+- **No hidden score.** Discover is a search you control: list, grid or swipe, sorted however you like, with a plain reason for every person shown ([ADR 0012](docs/adr/0012-discovery-without-hidden-ranking.md)).
+- **Preferences and search are separate.** Who you're open to decides who sees you. Your search only changes what you see, so tweaking a slider never makes you disappear. Gender always has to match both ways, so a search can never reach people who aren't open to you ([ADR 0037](docs/adr/0037-preferences-and-search.md)).
+- **No ghosting.** Chats show whose turn it is. After a few days you're nudged to reply, say you're busy, or close politely. A week of silence closes the chat and the other person is told ([ADR 0014](docs/adr/0014-closure-instead-of-ghosting.md), [ADR 0025](docs/adr/0025-closing-chats-instead-of-ghosting.md)).
+- **Fair to free users.** 250 likes that come back 24 hours after you use each one, every filter free, and messaging always free. Premium is for convenience only: seeing who liked you, undoing a pass, travel mode and saved searches, at one published price ([ADR 0013](docs/adr/0013-likes-limits-and-monetisation.md)).
+- **Private by default.**
+  - Locations are rounded and shifted by a private offset, and shown only as rough distances.
+  - Religion and politics are never used for matching unless you choose to show them.
+  - Photos are re-encoded without metadata and served only to people allowed to see them.
+
+  See [ADR 0018](docs/adr/0018-profile-data-location-and-consent.md), [ADR 0019](docs/adr/0019-private-photos-processed-on-the-server.md) and [ADR 0031](docs/adr/0031-privacy-hardening-after-review.md).
+
+- **Safety built in.** Blocking, reporting and moderation. A harasser can't escape a report by unmatching, and a suspended account's chats freeze ([ADR 0024](docs/adr/0024-blocking-reporting-and-moderation.md)).
+
+## How I built it
+
+**I directed and reviewed; the agent wrote the code** ([ADR 0002](docs/adr/0002-ai-assisted-development-workflow.md)). Every feature went through the same loop:
+
+1. A branch and a pull request, with a description I review.
+2. CI: formatting, lint, types, all tests against a real Postgres, a check that migrations match the schema, a build, and a dependency audit.
+3. A Vercel preview with its own Neon database branch, so I could try it on my phone without touching production. A GitHub Action deletes that database when the PR closes.
+4. An ADR for any significant decision, written in my voice.
+5. After I merged, a check of production: migrations, health, errors.
+
+**The most valuable part was testing on my phone, not reading code.** Some examples:
+
+- **Security policy.** On a preview, the content security policy's nonces never reached Vercel's partially prerendered pages. Enforced, it would have blocked every page. I chose a policy that works on the platform, ran it report-only, then enforced it once production was clean ([ADR 0034](docs/adr/0034-content-security-policy.md)).
+- **Rate limit.** I hit Discover's search limit during normal use. Investigating showed every signed-in page was rendering twice, which doubled database work. The fix halved it ([ADR 0035](docs/adr/0035-load-test-findings.md)).
+- **"Likes you".** It said 146 people who liked me weren't shown, with my filters wide open. I decided Premium should show everyone who liked you ([ADR 0036](docs/adr/0036-likes-you-shows-everyone.md)).
+- **Preferences and search.** From using dating apps myself, I knew filters change several times a day. That led to splitting preferences from search, and to keeping gender strict to stop a common harassment pattern ([ADR 0037](docs/adr/0037-preferences-and-search.md)).
+- **Too much text.** I pushed back on screens with too much explanation. They now use labels and small tooltips.
+
+## Security, privacy and testing
+
+- **[Threat model](docs/security/threat-model.md):** assets, attackers, STRIDE, and the risks I accept for now.
+- **[Security review](docs/security/review-2026-11.md):** three independent review passes. Each finding was verified, then fixed with a test or accepted with a reason.
+- **[Authorization rulebook](docs/security/authorization.md):** every "who can see or do this?" rule, enforced in one place in the data layer. It has two kinds of test:
+  - a behaviour matrix run against a real database, checking each kind of person
+  - structural checks that fail CI if a server action, route or page forgets to check who's asking
+- **Content Security Policy,** enforced, with violations reported to the moderation page ([ADR 0034](docs/adr/0034-content-security-policy.md)).
+- **Postgres-backed rate limits** on every write that matters, and log redaction so query values (answers, locations, messages, tokens) never reach the logs.
+- **Account deletion** cancels Stripe first, then deletes photo files, then deletes everything else. Retention limits cover what's kept ([ADR 0032](docs/adr/0032-account-deletion-and-data-retention.md)).
+- **Stripe runs in test mode only:** a live key is refused.
+
+## Performance
+
+A load test with 20,000 realistic fake people ([report](docs/performance/load-test-2026-11.md)) found three problems:
+
+- JIT compilation added 1.5 s to every Discover query.
+- Distance checks scanned everyone.
+- Every page rendered twice.
+
+After the fixes, on the same machine:
+
+| Measure                                  | Before       | After                |
+| ---------------------------------------- | ------------ | -------------------- |
+| Discover with 5 people browsing (median) | 6 s          | 0.18 s               |
+| Throughput                               | 8 requests/s | about 110 requests/s |
+
+In production, Discover's data takes 16–190 ms per load. Testers can add the same crowd to a preview to try the app at that size.
 
 ## Stack
 
-| Concern    | Choice                                                             |
-| ---------- | ------------------------------------------------------------------ |
-| App        | Next.js 16 (App Router), TypeScript, Tailwind CSS, installable PWA |
-| Hosting    | Vercel (preview deployment per PR)                                 |
-| Database   | Neon serverless Postgres + PostGIS, Drizzle ORM                    |
-| Auth       | Better Auth                                                        |
-| Photos     | Vercel Blob                                                        |
-| Realtime   | Ably (signals only) and web push notifications                     |
-| Payments   | Stripe (test mode)                                                 |
-| Tests / CI | Vitest, GitHub Actions, Dependabot                                 |
+| Concern    | Choice                                                                               |
+| ---------- | ------------------------------------------------------------------------------------ |
+| App        | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS, installable PWA |
+| Hosting    | Vercel, with a preview per pull request                                              |
+| Database   | Neon Postgres + PostGIS, Drizzle ORM, with a database branch per preview             |
+| Auth       | Better Auth with Google sign-in                                                      |
+| Photos     | Vercel Blob (private), processed on the server with sharp                            |
+| Real time  | Ably (signals only, never message content) and web push                              |
+| Payments   | Stripe Checkout and billing portal (test mode)                                       |
+| Tests / CI | Vitest, GitHub Actions, Dependabot                                                   |
+
+## Documentation
+
+- [Decision records](docs/adr/README.md): why things are the way they are, 37 so far
+- [Roadmap](docs/roadmap.md): phases, what's done, known follow-ups
+- [Design](docs/design.md): the Figma design system and screens
+- [Security](docs/security/) and [performance](docs/performance/) write-ups
+
+## Running it locally
+
+You need Node 26 (see `.nvmrc`), a Postgres database with PostGIS, and a Google OAuth client for sign-in.
+
+```bash
+npm ci
+```
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_SECRET` and the Google client. Set `PHOTO_STORAGE_DIR` to keep photos in a local folder.
+
+```bash
+npm run db:migrate
+```
+
+```bash
+npm run dev
+```
+
+**Checks** (CI runs the same; database tests run when `TEST_DATABASE_URL` points at a Postgres + PostGIS database it may create databases in):
+
+```bash
+npm run format:check && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+**Load test:** see [the report](docs/performance/load-test-2026-11.md#re-running-it). It runs against a local database only.
 
 ## Status
 
-See the [roadmap](docs/roadmap.md). **Phases 1 to 6 are done**: accounts and onboarding, private photos, search-first Discover with mutual filters and list, grid and swipe views, likes and matches, messaging, block, unmatch, report and moderation, closing chats instead of ghosting, real-time updates and push notifications, and Premium (Stripe test mode). **Currently: Phase 7, hardening**, followed by the full write-up.
+**Phases 1–7 are done:**
 
-Design system and screens: [docs/design.md](docs/design.md). Every significant decision: [docs/adr](docs/adr/README.md).
+- accounts, onboarding and private photos
+- search-first Discover, filters, likes and matches
+- chat with polite closing, safety and moderation
+- real-time updates and push notifications
+- Premium
+- hardening: security review, account deletion, authorization tests, CSP, load test
 
-## Development
+The app is deployed but not open to sign-ups. Before anyone else joins, I'd add:
 
-Requires Node 26 (see `.nvmrc`). Database tests need a Postgres + PostGIS database in `TEST_DATABASE_URL`; see `.env.example`.
+- preview databases that don't copy production data
+- bot protection on sign-up
+- longer log retention
+- an appeal route for suspensions
 
-```bash
-npm install
-npm run dev        # http://localhost:3000
-npm test           # unit tests
-npm run lint && npm run typecheck && npm run build
-```
+All of these are listed in the [threat model](docs/security/threat-model.md#residual-risks-i-accept-for-now) and the [roadmap](docs/roadmap.md).
