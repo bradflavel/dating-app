@@ -40,11 +40,13 @@ describe("Content Security Policy (ADR 0034)", () => {
     expect(cspHeader()).not.toContain("\n");
   });
 
-  it("is sent on every response, report-only while the short policy stays enforced", () => {
+  it("is enforced on every response, with no report-only copy", () => {
     const value = (key: string) => securityHeaders.find((h) => h.key === key)?.value;
-    expect(value("Content-Security-Policy-Report-Only")).toBe(cspHeader());
-    expect(value("Content-Security-Policy")).toBe(
-      "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
-    );
+    expect(value("Content-Security-Policy")).toBe(cspHeader());
+    expect(value("Content-Security-Policy-Report-Only")).toBeUndefined();
+    // Framing stays blocked: the full policy includes the old short one.
+    expect(value("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(value("Content-Security-Policy")).toContain("object-src 'none'");
+    expect(value("Content-Security-Policy")).toContain("base-uri 'self'");
   });
 });

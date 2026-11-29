@@ -4,14 +4,14 @@ import { cspHeader } from "./csp";
  * HTTP security headers applied to every response (see next.config.ts), including
  * prerendered pages served from Vercel's cache.
  *
- * The full Content Security Policy (src/config/csp.ts, ADR 0034) is report-only at
- * first: browsers report what it would block to /api/csp-report, and the short policy
- * below (framing, plugins, <base>) stays enforced. Switching CSP_MODE to "enforce"
- * makes the full policy the enforced one.
+ * The full Content Security Policy (src/config/csp.ts, ADR 0034) is enforced, after a
+ * report-only period with no violations in production. Browsers still report anything it
+ * blocks to /api/csp-report. Setting CSP_MODE back to "report" makes it report-only
+ * again, with the short policy (framing, plugins, <base>) enforced instead.
  */
 export type SecurityHeader = { key: string; value: string };
 
-export const CSP_MODE = "report" as "report" | "enforce";
+export const CSP_MODE = "enforce" as "report" | "enforce";
 
 const BASELINE_CSP = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'";
 const fullCsp = cspHeader(process.env.NODE_ENV === "development");
