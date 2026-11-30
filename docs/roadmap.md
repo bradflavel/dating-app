@@ -35,4 +35,5 @@ Each phase is delivered as one or more pull requests from `feat/*` branches, eac
 - **Travel mode cities**: a fixed list of Australian and New Zealand cities ([ADR 0029](adr/0029-undo-and-travel-mode.md)). Add more as needed; at scale, store an indexed "effective location" instead of choosing between travel and home in each query.
 - **Search alerts** count people who joined since the last check, not people who newly fit because they changed filters or moved ([ADR 0030](adr/0030-saved-searches-and-alerts.md)).
 - **Data export**: a "download my data" option, to go with account deletion ([ADR 0032](adr/0032-account-deletion-and-data-retention.md)).
+- **Terms and Privacy** are drafts (`/terms`, `/privacy`). Before sign-ups open they need a contact address for privacy requests and a legal review.
 - **App name and brand**: "Dating App" is a working title, set in `src/config/app.ts`.

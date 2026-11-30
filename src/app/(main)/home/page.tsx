@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { requireUser } from "@/auth/session";
 import { CrownIcon } from "@/components/icons";
 import { NotificationSettings } from "@/components/notify/notification-settings";
+import { SiteLinks } from "@/components/site-links";
 import { getFilters } from "@/discovery/data";
 import { isDemoTester } from "@/discovery/testers";
 import { isModerator } from "@/moderation/moderators";
@@ -181,6 +182,8 @@ async function Account() {
           Delete account
         </Link>
       </div>
+
+      <SiteLinks />
     </div>
   );
 }
