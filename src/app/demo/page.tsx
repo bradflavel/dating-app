@@ -16,7 +16,10 @@ import {
   demoMatchesWaiting,
 } from "@/demo/seed";
 import { isDemoTester } from "@/discovery/testers";
+import { listGagProfiles, MAX_GAG_PROFILES } from "@/demo/gag";
+import { ageOn } from "@/profile/validation";
 import { CrowdControls, DemoControls } from "./demo-controls";
+import { GagMaker } from "./gag-maker";
 
 export const metadata: Metadata = { title: "Demo profiles", robots: { index: false } };
 
@@ -39,14 +42,32 @@ export default function DemoPage() {
 async function Demo() {
   const user = await requireUser();
   if (!isDemoTester(user.email)) notFound();
-  const [count, waiting, crowd] = await Promise.all([
+  const [gag, count, waiting, crowd] = await Promise.all([
+    listGagProfiles(),
     countDemoProfiles(),
     demoMatchesWaiting({ id: user.id, email: user.email }),
     crowdAllowed() ? crowdSize() : Promise.resolve(0),
   ]);
   return (
     <>
-      <div className="text-body-m text-fg-muted flex flex-col gap-3">
+      <section className="flex flex-col gap-3">
+        <h2 className="text-heading-s text-fg font-semibold">Gag edition</h2>
+        <p className="text-body-m text-fg-muted">
+          Make up to {MAX_GAG_PROFILES} &ldquo;different&rdquo; women. They show up in Discover like
+          real people, without a Demo badge, and each already likes you. Remove all demo profiles
+          (and the crowd, if you added one) below so they&rsquo;re the only women around.
+        </p>
+        <GagMaker
+          max={MAX_GAG_PROFILES}
+          disguises={gag.map((g) => ({
+            id: g.id,
+            firstName: g.firstName,
+            age: ageOn(g.birthdate),
+            photoIds: g.photoIds,
+          }))}
+        />
+      </section>
+      <div className="border-border text-body-m text-fg-muted flex flex-col gap-3 border-t pt-6">
         <p>
           Demo profiles are fake people for trying Discover. Only testers listed in{" "}
           <code>DEMO_TESTER_EMAILS</code> can see them; real users never do. They can&rsquo;t sign
