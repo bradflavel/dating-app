@@ -26,6 +26,7 @@ import {
   KIDS_VALUES,
   SMOKING_VALUES,
   type Gender,
+  type GenderDetail,
 } from "@/profile/options";
 import { ageOn } from "@/profile/validation";
 import {
@@ -109,6 +110,13 @@ const BIOS = [
   "Early riser, coffee snob, occasional runner. Looking for something real.",
   "Big reader, small talk hater. Tell me what you're reading.",
 ];
+
+/** Some demo profiles add a gender detail, so the profile line can be seen (ADR 0038). */
+const DETAILS_FOR: Record<Gender, GenderDetail[]> = {
+  woman: ["trans_woman", "takatapui"],
+  man: ["trans_man", "takatapui"],
+  nonbinary: ["genderqueer", "genderfluid", "agender"],
+};
 
 const pick = <T>(items: readonly T[]): T => items[randomInt(items.length)];
 const chance = (p: number) => randomInt(1000) < p * 1000;
@@ -254,6 +262,7 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
         : null,
       heightCm: between(152, 195),
       bio: chance(0.75) ? pick(BIOS) : "",
+      genderDetails: chance(0.1) ? [pick(DETAILS_FOR[gender])] : [],
       location: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`,
       locationUpdatedAt: sql`now()`,
       lifestyleCompletedAt: sql`now()`,
