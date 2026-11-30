@@ -105,7 +105,7 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
 
   it("saves your filters under a name and switches back to them", async () => {
     const alex = await person("man", "Alex");
-    await saveFilters(alex.id, { showMe: "women", ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
+    await saveFilters(alex.id, { genders: ["woman"], ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
     await saveFilterSettings(alex.id, [drinkingFilter]);
     await expect(saveCurrentSearch(alex.id, "Weekends")).rejects.toBeInstanceOf(SearchError);
 
@@ -115,7 +115,7 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
       { name: "Weekends", summary: "Women 25–35 · ≤\u00a050\u00a0km · +1 filters", inUse: true },
     ]);
 
-    await saveFilters(alex.id, { showMe: "women", ageMin: 40, ageMax: 60, maxDistanceKm: 100 });
+    await saveFilters(alex.id, { genders: ["woman"], ageMin: 40, ageMax: 60, maxDistanceKm: 100 });
     await saveFilterSettings(alex.id, []);
     const [search] = await listSavedSearches(alex.id);
     expect(search.inUse).toBe(false);
@@ -123,6 +123,31 @@ describe.skipIf(!adminUrl)("saved searches and alerts (real Postgres)", () => {
     expect((await listSavedSearches(alex.id))[0].inUse).toBe(true);
     expect(await getFilters(alex.id)).toMatchObject({ ageMin: 25, ageMax: 35, maxDistanceKm: 50 });
     expect((await getFilterSettings(alex.id)).settings.drinking?.values).toEqual(["never"]);
+  });
+
+  it("still uses searches saved with the old single Show me choice", async () => {
+    const alex = await person("man", "Alex");
+    await givePremium(alex.id);
+    await getDb()
+      .update(profiles)
+      .set({ interestedIn: ["woman", "man", "nonbinary"] })
+      .where(eq(profiles.userId, alex.id));
+    const legacy = {
+      showMe: "women",
+      ageMin: 30,
+      ageMax: 40,
+      maxDistanceKm: 50,
+      hideLiked: false,
+      showPassed: false,
+      settings: [],
+    };
+    await getDb()
+      .insert(savedSearches)
+      .values({ userId: alex.id, name: "Old", filters: legacy as never });
+    const [search] = await listSavedSearches(alex.id);
+    expect(search.summary).toBe("Women 30–40 · ≤\u00a050\u00a0km");
+    await useSavedSearch(alex.id, search.id);
+    expect(await getFilters(alex.id)).toMatchObject({ interestedIn: ["woman"], ageMin: 30 });
   });
 
   it("re-checks the filtering rules when a saved search is used", async () => {

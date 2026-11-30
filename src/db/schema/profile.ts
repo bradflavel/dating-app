@@ -31,6 +31,7 @@ import {
 import {
   BODY_TYPE_VALUES,
   DRINKING_VALUES,
+  GENDER_DETAIL_VALUES,
   GENDER_VALUES,
   KIDS_VALUES,
   MAX_BIO,
@@ -41,6 +42,7 @@ import {
 import { users } from "./auth";
 
 export const genderEnum = pgEnum("gender", GENDER_VALUES);
+export const genderDetailEnum = pgEnum("gender_detail", GENDER_DETAIL_VALUES);
 export const drinkingEnum = pgEnum("drinking", DRINKING_VALUES);
 export const smokingEnum = pgEnum("smoking", SMOKING_VALUES);
 export const kidsEnum = pgEnum("kids", KIDS_VALUES);
@@ -70,6 +72,11 @@ export const profiles = pgTable(
     /** When a finished profile last corrected its birthday: allowed once, in the first week. */
     birthdateChangedAt: timestamp({ withTimezone: true }),
     gender: genderEnum().notNull(),
+    /** Optional words about your gender, shown on your profile, never matched (ADR 0038). */
+    genderDetails: genderDetailEnum()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     interestedIn: genderEnum().array().notNull(),
     /** A short bio, cleaned on save (src/text/clean.ts). Empty means none. */
     bio: text().notNull().default(""),

@@ -4,7 +4,6 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { consents, interests, photos, profileInterests, profiles } from "@/db/schema";
 import { pruneFilters } from "@/discovery/filter-sql";
-import { gendersFor } from "./options";
 import type { AboutInput, LifestyleInput, LocationInput } from "./validation";
 
 /**
@@ -76,7 +75,8 @@ export async function saveAbout(userId: string, input: AboutInput): Promise<void
     firstName: input.firstName,
     birthdate: input.birthdate,
     gender: input.gender,
-    interestedIn: gendersFor(input.showMe),
+    interestedIn: input.openTo,
+    ...(input.genderDetails === undefined ? {} : { genderDetails: input.genderDetails }),
     ...(input.bio === undefined ? {} : { bio: input.bio }),
   };
   await getDb().transaction(async (tx) => {
@@ -102,7 +102,7 @@ export async function saveAbout(userId: string, input: AboutInput): Promise<void
           ...(changingBirthday && current.onboardingCompletedAt
             ? { birthdateChangedAt: sql`now()` }
             : {}),
-          // "Show me" here is a preference (ADR 0037): a search gender you're no longer
+          // "I'm open to" here is a preference (ADR 0037): a search gender you're no longer
           // open to is dropped, so your search never reaches outside it.
           searchGenders: sql`case when ${profiles.searchGenders} <@ ${sql.param(values.interestedIn)}::gender[]
             then ${profiles.searchGenders} end`,

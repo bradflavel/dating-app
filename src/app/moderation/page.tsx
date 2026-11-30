@@ -122,7 +122,8 @@ function ReportCard({ report: r }: { report: QueueItem }) {
       <div className="flex flex-col gap-2">
         <p className="text-label-s text-fg-muted font-semibold">Profile when reported</p>
         <p className="text-body-s text-fg">
-          {r.profile.gender}. Interests: {r.profile.interests.join(", ") || "none"}
+          {[r.profile.gender, ...(r.profile.genderDetails ?? [])].join(", ")}. Interests:{" "}
+          {r.profile.interests.join(", ") || "none"}
         </p>
         {r.profile.bio && (
           <blockquote className="bg-subtle text-body-s text-fg rounded-lg p-3 whitespace-pre-wrap">

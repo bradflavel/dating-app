@@ -6,13 +6,14 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitAbout, type FormState } from "@/profile/actions";
-import { GENDERS, MAX_BIO, SHOW_ME } from "@/profile/options";
+import { GENDER_DETAILS, GENDERS, MAX_BIO, MAX_GENDER_DETAILS, OPEN_TO } from "@/profile/options";
 
 type Defaults = {
   firstName: string;
   birthdate: string;
   gender: string | null;
-  showMe: string | null;
+  openTo: string[];
+  genderDetails: string[];
   bio: string;
 };
 
@@ -31,7 +32,10 @@ export function AboutForm({
   const [firstName, setFirstName] = useState(defaults.firstName);
   const [birthdate, setBirthdate] = useState(defaults.birthdate);
   const [gender, setGender] = useState(defaults.gender);
-  const [showMe, setShowMe] = useState(defaults.showMe);
+  const [openTo, setOpenTo] = useState(defaults.openTo);
+  const [details, setDetails] = useState(defaults.genderDetails);
+  // Open at first if they've added some. After that the person opens and closes it.
+  const [detailsOpen] = useState(defaults.genderDetails.length > 0);
   const [bio, setBio] = useState(defaults.bio);
   const e = state.errors ?? {};
 
@@ -88,13 +92,36 @@ export function AboutForm({
         onChange={setGender}
         error={e.gender}
       />
+      <details open={detailsOpen} className="group -mt-3">
+        <summary className="text-fg-brand text-body-s cursor-pointer list-none font-semibold group-open:mb-3">
+          Add more about your gender
+        </summary>
+        <ChoiceChips
+          multiple
+          name="genderDetails"
+          legend={`Optional, up to ${MAX_GENDER_DETAILS}`}
+          options={GENDER_DETAILS}
+          value={details}
+          onChange={setDetails}
+          max={MAX_GENDER_DETAILS}
+          error={e.genderDetails}
+        />
+        <p className="text-body-s text-fg-subtle mt-2 flex items-center gap-2">
+          Shown on your profile. Never used for matching.
+          <InfoTip id="gender-detail-tip" label="About gender details">
+            Matching uses only Woman, Man or Non-binary. These words are just for your profile, and
+            nobody can filter on them.
+          </InfoTip>
+        </p>
+      </details>
       <ChoiceChips
-        name="showMe"
+        multiple
+        name="openTo"
         legend="I'm open to"
-        options={SHOW_ME}
-        value={showMe}
-        onChange={setShowMe}
-        error={e.showMe}
+        options={OPEN_TO}
+        value={openTo}
+        onChange={setOpenTo}
+        error={e.openTo}
       />
       <div className="flex flex-col gap-2">
         <label htmlFor="bio" className="text-label-s text-fg-muted font-semibold">

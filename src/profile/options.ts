@@ -16,12 +16,32 @@ export const GENDERS = options([
   { value: "nonbinary", label: "Non-binary" },
 ]);
 
-/** "Show me" choices, stored as the set of genders someone wants to see. */
-export const SHOW_ME = options([
-  { value: "women", label: "Women" },
-  { value: "men", label: "Men" },
-  { value: "everyone", label: "Everyone" },
+/**
+ * Who someone is open to, in any combination (ADR 0038). Stored as the genders themselves,
+ * so preferences, searches and the two-way gender rule all work on the same values.
+ */
+export const OPEN_TO = options([
+  { value: "woman", label: "Women" },
+  { value: "man", label: "Men" },
+  { value: "nonbinary", label: "Non-binary people" },
 ]);
+
+/**
+ * Optional words people can add to describe their gender (ADR 0038). Shown on their profile
+ * when chosen, and never used for matching or filtering.
+ */
+export const GENDER_DETAILS = options([
+  { value: "trans_woman", label: "Trans woman" },
+  { value: "trans_man", label: "Trans man" },
+  { value: "transgender", label: "Transgender" },
+  { value: "genderqueer", label: "Genderqueer" },
+  { value: "genderfluid", label: "Genderfluid" },
+  { value: "agender", label: "Agender" },
+  { value: "takatapui", label: "Takatāpui" },
+  { value: "faafafine", label: "Fa’afafine" },
+  { value: "questioning", label: "Questioning" },
+]);
+export const MAX_GENDER_DETAILS = 3;
 
 export const DRINKING = options([
   { value: "never", label: "Never" },
@@ -79,7 +99,7 @@ export const POLITICS = options([
 ]);
 
 export const GENDER_VALUES = values(GENDERS);
-export const SHOW_ME_VALUES = values(SHOW_ME);
+export const GENDER_DETAIL_VALUES = values(GENDER_DETAILS);
 export const DRINKING_VALUES = values(DRINKING);
 export const SMOKING_VALUES = values(SMOKING);
 export const KIDS_VALUES = values(KIDS);
@@ -88,22 +108,29 @@ export const RELIGION_VALUES = values(RELIGIONS);
 export const POLITICS_VALUES = values(POLITICS);
 
 export type Gender = (typeof GENDER_VALUES)[number];
-export type ShowMe = (typeof SHOW_ME_VALUES)[number];
+export type GenderDetail = (typeof GENDER_DETAIL_VALUES)[number];
 
-/** Maps a "Show me" choice to the genders it includes. */
-export function gendersFor(showMe: ShowMe): Gender[] {
-  if (showMe === "women") return ["woman"];
-  if (showMe === "men") return ["man"];
-  return [...GENDER_VALUES];
+/** A set of genders in a fixed order, without repeats, so equal sets compare equal. */
+export function sortGenders(genders: readonly Gender[]): Gender[] {
+  return GENDER_VALUES.filter((g) => genders.includes(g));
 }
 
-/** The reverse of gendersFor, for pre-filling the form. */
-export function showMeFor(genders: readonly Gender[]): ShowMe | undefined {
-  const set = new Set(genders);
-  if (set.size === GENDER_VALUES.length) return "everyone";
-  if (set.size === 1 && set.has("woman")) return "women";
-  if (set.size === 1 && set.has("man")) return "men";
-  return undefined;
+const SHORT_LABELS: Record<Gender, string> = {
+  woman: "Women",
+  man: "Men",
+  nonbinary: "Non-binary",
+};
+
+/** A short label for a set of genders: "Women", "Women & Non-binary", or "Everyone". */
+export function gendersLabel(genders: readonly Gender[]): string {
+  const sorted = sortGenders(genders);
+  if (sorted.length === GENDER_VALUES.length) return "Everyone";
+  return sorted.map((g) => SHORT_LABELS[g]).join(" & ");
+}
+
+/** Labels for someone's gender details, in the order they're listed. */
+export function genderDetailLabels(details: readonly GenderDetail[]): string[] {
+  return GENDER_DETAILS.filter((d) => details.includes(d.value)).map((d) => d.label);
 }
 
 /** A short bio, shown at the top of your profile. */

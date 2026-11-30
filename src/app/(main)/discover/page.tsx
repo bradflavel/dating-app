@@ -20,7 +20,7 @@ import { likeAllowance } from "@/likes/data";
 import { LIKE_WINDOW_HOURS } from "@/likes/options";
 import { getTravel } from "@/premium/travel";
 import { onboardingStatus } from "@/profile/guard";
-import { SHOW_ME, showMeFor } from "@/profile/options";
+import { gendersLabel } from "@/profile/options";
 import { SortSelect } from "./sort-select";
 
 export const metadata: Metadata = { title: "Discover" };
@@ -76,7 +76,6 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
     ([list], ms) => `discover: ${ms} ms, ${list.people.length} of ${list.total} people, ${view}`,
   );
   const premium = allowance.remaining === null;
-  const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
   return (
     <>
@@ -93,7 +92,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
               {travel.city.label}
             </Link>
           )}
-          <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
+          <FilterChip>{`${filters ? gendersLabel(filters.interestedIn) : "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
           <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
           {filters && !filters.respectPreferences && <FilterChip>Wider search</FilterChip>}
           {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}

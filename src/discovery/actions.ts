@@ -18,7 +18,7 @@ const FILTER_CHANGES_PER_HOUR = 60;
 export async function submitFilters(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const parsed = filtersSchema.safeParse({
-    showMe: fd.get("showMe"),
+    genders: fd.getAll("genders").map(String),
     ageMin: Number(fd.get("ageMin")),
     ageMax: Number(fd.get("ageMax")),
     maxDistanceKm: Number(fd.get("maxDistanceKm")),
@@ -49,7 +49,7 @@ export async function submitFilters(_: FormState, fd: FormData): Promise<FormSta
   try {
     await saveFilters(user.id, parsed.data);
   } catch (error) {
-    if (error instanceof OutsidePreferencesError) return { errors: { showMe: error.message } };
+    if (error instanceof OutsidePreferencesError) return { errors: { genders: error.message } };
     throw error;
   }
   redirect("/discover");
@@ -62,7 +62,7 @@ const PREFERENCE_CHANGES_PER_HOUR = 30;
 export async function submitPreferences(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const parsed = preferencesSchema.safeParse({
-    showMe: fd.get("showMe"),
+    genders: fd.getAll("genders").map(String),
     ageMin: Number(fd.get("ageMin")),
     ageMax: Number(fd.get("ageMax")),
     maxDistanceKm: Number(fd.get("maxDistanceKm")),

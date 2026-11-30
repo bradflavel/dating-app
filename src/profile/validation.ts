@@ -3,18 +3,20 @@ import { cleanBio } from "@/text/clean";
 import {
   BODY_TYPE_VALUES,
   DRINKING_VALUES,
+  GENDER_DETAIL_VALUES,
   GENDER_VALUES,
   HEIGHT_CM,
   KIDS_VALUES,
   MAX_AGE,
   MAX_BIO,
+  MAX_GENDER_DETAILS,
   MAX_INTERESTS,
   MIN_AGE,
   MIN_INTERESTS,
   POLITICS_VALUES,
   RELIGION_VALUES,
-  SHOW_ME_VALUES,
   SMOKING_VALUES,
+  sortGenders,
 } from "./options";
 
 /**
@@ -38,6 +40,12 @@ function isRealDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+/** A set of genders someone is open to or searching for: at least one (ADR 0038). */
+export const gendersSchema = z
+  .array(z.enum(GENDER_VALUES), "Choose at least one")
+  .min(1, "Choose at least one")
+  .transform(sortGenders);
+
 export function aboutSchema(today: Date = new Date()) {
   return z.object({
     firstName: z
@@ -55,7 +63,13 @@ export function aboutSchema(today: Date = new Date()) {
       .refine((v) => ageOn(v, today) >= MIN_AGE, `You must be ${MIN_AGE} or older to use this app`)
       .refine((v) => ageOn(v, today) <= MAX_AGE, "Check your birthday"),
     gender: z.enum(GENDER_VALUES, "Choose an option"),
-    showMe: z.enum(SHOW_ME_VALUES, "Choose who you'd like to see"),
+    openTo: gendersSchema,
+    /** Optional words about your gender, shown on your profile. Left out, they're kept. */
+    genderDetails: z
+      .array(z.enum(GENDER_DETAIL_VALUES))
+      .max(MAX_GENDER_DETAILS, `Choose up to ${MAX_GENDER_DETAILS}`)
+      .transform((d) => [...new Set(d)])
+      .optional(),
     /** Optional. Left out, the saved bio is kept. */
     bio: z
       .string()

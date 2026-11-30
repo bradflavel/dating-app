@@ -25,7 +25,9 @@ export default function HowMatchingWorks() {
         search is what you&rsquo;re browsing right now, and you can change it as often as you like
         without affecting who sees you. By default a search only shows people whose preferences you
         fit too. You can untick that to look wider, but gender always works both ways: nobody is
-        ever shown to people they aren&rsquo;t open to.
+        ever shown to people they aren&rsquo;t open to. You can be open to any mix of women, men and
+        non-binary people. Anything extra you add about your gender is shown on your profile, and
+        never used for matching.
       </Section>
 
       <Section title="Preferences and dealbreakers">

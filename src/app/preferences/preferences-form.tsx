@@ -7,17 +7,17 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { submitPreferences } from "@/discovery/actions";
 import { DISTANCE_STEPS_KM } from "@/discovery/options";
 import type { FormState } from "@/profile/actions";
-import { SHOW_ME } from "@/profile/options";
+import { OPEN_TO } from "@/profile/options";
 
 const DISTANCES = DISTANCE_STEPS_KM.map((d) => ({ value: String(d), label: `${d} km` }));
 
 export function PreferencesForm({
   defaults,
 }: {
-  defaults: { showMe: string | null; ageMin: number; ageMax: number; maxDistanceKm: number };
+  defaults: { genders: string[]; ageMin: number; ageMax: number; maxDistanceKm: number };
 }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitPreferences, {});
-  const [showMe, setShowMe] = useState<string | null>(defaults.showMe);
+  const [genders, setGenders] = useState<string[]>(defaults.genders);
   const [ageMin, setAgeMin] = useState(defaults.ageMin);
   const [ageMax, setAgeMax] = useState(defaults.ageMax);
   const [distance, setDistance] = useState<string | null>(String(defaults.maxDistanceKm));
@@ -26,12 +26,13 @@ export function PreferencesForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-7" noValidate>
       <ChoiceChips
-        name="showMe"
+        multiple
+        name="genders"
         legend="I'm open to"
-        options={SHOW_ME}
-        value={showMe}
-        onChange={setShowMe}
-        error={e.showMe}
+        options={OPEN_TO}
+        value={genders}
+        onChange={setGenders}
+        error={e.genders}
       />
 
       <fieldset className="flex flex-col gap-2">

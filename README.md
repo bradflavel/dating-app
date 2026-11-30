@@ -88,7 +88,7 @@ In production, Discover's data takes 16–190 ms per load. Testers can add the s
 
 ## Documentation
 
-- [Decision records](docs/adr/README.md): why things are the way they are, 37 so far
+- [Decision records](docs/adr/README.md): why things are the way they are, 38 so far
 - [Roadmap](docs/roadmap.md): phases, what's done, known follow-ups
 - [Design](docs/design.md): the Figma design system and screens
 - [Security](docs/security/) and [performance](docs/performance/) write-ups

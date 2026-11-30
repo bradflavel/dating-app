@@ -1,6 +1,6 @@
 # 0037. Separate preferences from search
 
-- **Status:** Accepted. Amends [0012](0012-discovery-without-hidden-ranking.md) and [0020](0020-discover-mutual-visibility-and-demo-profiles.md)
+- **Status:** Accepted. Amends [0012](0012-discovery-without-hidden-ranking.md) and [0020](0020-discover-mutual-visibility-and-demo-profiles.md). Amended by [0038](0038-gender-options.md)
 - **Date:** 2026-11-29
 
 ## Context

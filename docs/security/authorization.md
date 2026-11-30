@@ -21,7 +21,7 @@ Two test files cover this page:
 **The visibility rule** (`inSearch` / `canSee` in `src/discovery/data.ts`, [ADR 0037](../adr/0037-preferences-and-search.md)). The viewer finds someone only if all of these are true:
 
 - they fit the viewer's search (genders, age range, distance), which starts as the viewer's preferences
-- each is open to the other's gender, always, whatever the search says
+- each is open to the other's gender, always, whatever the search says. Any combination of Women, Men and Non-binary people works this way, and gender details are never used ([ADR 0038](../adr/0038-gender-options.md))
 - the viewer fits their age and distance preferences, unless the viewer unticked "only show people whose preferences I fit"
 - each person's lifestyle dealbreakers are met by the other
 - both finished onboarding and have a photo, and they've been active in the last month

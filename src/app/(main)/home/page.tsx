@@ -14,7 +14,7 @@ import { vapidPublicKey } from "@/push/server";
 import { listPhotos } from "@/photos/data";
 import { MAX_PHOTOS } from "@/photos/limits";
 import { getProfile, nextOnboardingStep } from "@/profile/data";
-import { SHOW_ME, showMeFor } from "@/profile/options";
+import { gendersLabel } from "@/profile/options";
 import { ageOn } from "@/profile/validation";
 import { SignOutButton } from "./sign-out-button";
 
@@ -53,7 +53,6 @@ async function Account() {
   ]);
   if (!profile) redirect("/onboarding/about");
   const prefs = filters?.preferences;
-  const openTo = prefs && SHOW_ME.find((s) => s.value === showMeFor(prefs.interestedIn))?.label;
   const staff = isDemoTester(user.email) || isModerator(user.email);
   const renews =
     subscription?.renewsOrEndsAt &&
@@ -159,7 +158,11 @@ async function Account() {
         <Row
           href="/preferences"
           label="Who you're open to"
-          detail={prefs ? `${openTo ?? "Some"} · ${prefs.ageMin}–${prefs.ageMax}` : undefined}
+          detail={
+            prefs
+              ? `${gendersLabel(prefs.interestedIn)} · ${prefs.ageMin}–${prefs.ageMax}`
+              : undefined
+          }
         />
       </Group>
 

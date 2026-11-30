@@ -37,7 +37,8 @@ export const stripeEvents = pgTable("stripe_events", {
 
 /** What a saved search holds: every Discover filter, as the filters page saves them. */
 export type SavedSearchFilters = {
-  showMe: string;
+  /** Searches saved before ADR 0038 have `showMe` ("women", "men" or "everyone") instead. */
+  genders: string[];
   ageMin: number;
   ageMax: number;
   maxDistanceKm: number;

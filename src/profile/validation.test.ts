@@ -15,7 +15,7 @@ const about = (over: Record<string, unknown> = {}) =>
     firstName: "Alex",
     birthdate: "1996-06-12",
     gender: "man",
-    showMe: "women",
+    openTo: ["woman"],
     ...over,
   });
 
@@ -80,9 +80,25 @@ describe("aboutSchema", () => {
     expect(r.success && r.data.firstName).toBe("Alex");
   });
 
+  it("accepts any combination of genders to be open to, in a fixed order", () => {
+    expect(about({ openTo: ["nonbinary", "woman", "woman"] }).data?.openTo).toEqual([
+      "woman",
+      "nonbinary",
+    ]);
+    expect(about({ openTo: [] }).success).toBe(false);
+  });
+
+  it("allows up to three gender details", () => {
+    expect(about({ genderDetails: ["trans_woman", "takatapui"] }).success).toBe(true);
+    expect(about({ genderDetails: ["made_up"] }).success).toBe(false);
+    expect(
+      about({ genderDetails: ["trans_woman", "takatapui", "genderqueer", "questioning"] }).success,
+    ).toBe(false);
+  });
+
   it("only accepts known genders and show-me options", () => {
     expect(about({ gender: "robot" }).success).toBe(false);
-    expect(about({ showMe: "anyone" }).success).toBe(false);
+    expect(about({ openTo: ["anyone"] }).success).toBe(false);
   });
 });
 

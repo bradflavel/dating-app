@@ -11,7 +11,7 @@ import type { FormState } from "@/profile/actions";
 import { MoreFilters, type FilterState } from "./more-filters";
 
 type Defaults = {
-  showMe: string;
+  genders: string[];
   ageMin: number;
   ageMax: number;
   maxDistanceKm: number;
@@ -28,12 +28,12 @@ const DISTANCES = DISTANCE_STEPS_KM.map((d) => ({ value: String(d), label: `${d}
 
 export function FiltersForm({
   defaults,
-  showMeChoices,
+  genderChoices,
   more,
 }: {
   defaults: Defaults;
-  /** Only the choices within the person's preferences (ADR 0037). */
-  showMeChoices: { value: string; label: string }[];
+  /** Only the genders within the person's preferences (ADR 0037). */
+  genderChoices: readonly { value: string; label: string }[];
   more: {
     initial: FilterState;
     canFilter: Record<FilterField, boolean>;
@@ -42,7 +42,7 @@ export function FiltersForm({
 }) {
   const [filters, setFilters] = useState<FilterState>(more.initial);
   const { state, pending, onSubmit } = useFormAction<FormState>(submitFilters, {});
-  const [showMe, setShowMe] = useState<string | null>(defaults.showMe);
+  const [genders, setGenders] = useState<string[]>(defaults.genders);
   const [ageMin, setAgeMin] = useState(defaults.ageMin);
   const [ageMax, setAgeMax] = useState(defaults.ageMax);
   const [distance, setDistance] = useState<string | null>(String(defaults.maxDistanceKm));
@@ -52,18 +52,19 @@ export function FiltersForm({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-1 flex-col gap-7" noValidate>
-      {showMeChoices.length > 1 ? (
+      {genderChoices.length > 1 ? (
         <ChoiceChips
-          name="showMe"
+          multiple
+          name="genders"
           legend="Show me"
-          options={showMeChoices}
-          value={showMe}
-          onChange={setShowMe}
-          error={e.showMe}
+          options={genderChoices}
+          value={genders}
+          onChange={setGenders}
+          error={e.genders}
         />
       ) : (
-        // Only one choice within their preferences, so there's nothing to pick.
-        <input type="hidden" name="showMe" value={showMe ?? ""} />
+        // Only one gender within their preferences, so there's nothing to pick.
+        genders.map((g) => <input key={g} type="hidden" name="genders" value={g} />)
       )}
 
       <fieldset className="flex flex-col gap-2">

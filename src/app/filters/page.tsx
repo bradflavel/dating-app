@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { ChevronLeftIcon, CrownIcon } from "@/components/icons";
-import { getFilters, searchChoicesFor } from "@/discovery/data";
+import { getFilters } from "@/discovery/data";
 import { FILTER_FIELDS } from "@/discovery/filter-fields";
 import { getFilterSettings } from "@/discovery/filters";
 import { onboardingStatus } from "@/profile/guard";
-import { SHOW_ME, showMeFor } from "@/profile/options";
+import { gendersLabel, OPEN_TO } from "@/profile/options";
 import { FiltersForm } from "./filters-form";
 
 export const metadata: Metadata = { title: "Filters" };
@@ -51,9 +51,10 @@ async function Filters() {
       },
     ]),
   ) as Parameters<typeof FiltersForm>[0]["more"]["initial"];
-  const choices = searchChoicesFor(filters.preferences.interestedIn);
+  // A search can only include genders within your preferences (ADR 0037).
+  const choices = OPEN_TO.filter((o) => filters.preferences.interestedIn.includes(o.value));
   const defaults = {
-    showMe: showMeFor(filters.interestedIn) ?? choices.at(-1) ?? "everyone",
+    genders: filters.interestedIn,
     ageMin: filters.ageMin,
     ageMax: filters.ageMax,
     maxDistanceKm: filters.maxDistanceKm,
@@ -62,8 +63,7 @@ async function Filters() {
     showPassed: filters.showPassed,
   };
   const p = filters.preferences;
-  const openTo =
-    SHOW_ME.find((s) => s.value === showMeFor(p.interestedIn))?.label ?? "Some genders";
+  const openTo = gendersLabel(p.interestedIn);
   return (
     <>
       <Link
@@ -83,7 +83,7 @@ async function Filters() {
       <FiltersForm
         key={JSON.stringify({ defaults, initial, choices })}
         defaults={defaults}
-        showMeChoices={SHOW_ME.filter((s) => choices.includes(s.value))}
+        genderChoices={choices}
         more={{ initial, canFilter: more.canFilter, myInterests: more.myInterests }}
       />
     </>

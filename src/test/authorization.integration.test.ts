@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openConversation, sendMessage } from "@/chat/data";
 import { getDb, resetDbForTests } from "@/db/client";
@@ -281,23 +281,33 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
     it("changing your search never hides you from anyone", async () => {
       const searcher = await person("narrowSearch", "man");
       const her = await person("seesSearcher", "woman");
-      await saveFilters(searcher.id, { showMe: "women", ageMin: 18, ageMax: 19, maxDistanceKm: 2 });
+      await saveFilters(searcher.id, {
+        genders: ["woman"],
+        ageMin: 18,
+        ageMax: 19,
+        maxDistanceKm: 2,
+      });
       expect(await isVisibleTo(searcher, her.id)).toBe(false);
       expect(await isVisibleTo(her, searcher.id)).toBe(true);
     });
 
     it("respects their age and distance preferences unless you untick it", async () => {
       const older = await person("prefersOlder", "woman");
-      await savePreferences(older.id, { showMe: "men", ageMin: 35, ageMax: 45, maxDistanceKm: 50 });
+      await savePreferences(older.id, {
+        genders: ["man"],
+        ageMin: 35,
+        ageMax: 45,
+        maxDistanceKm: 50,
+      });
       const close = await person("prefersClose", "woman", { at: NEARBY });
-      await savePreferences(close.id, { showMe: "men", ...anyAge, maxDistanceKm: 10 });
+      await savePreferences(close.id, { genders: ["man"], ...anyAge, maxDistanceKm: 10 });
       const searcher = await person("lookingWider", "man");
-      await saveFilters(searcher.id, { showMe: "women", ...anyAge, maxDistanceKm: 50 });
+      await saveFilters(searcher.id, { genders: ["woman"], ...anyAge, maxDistanceKm: 50 });
       expect(await isVisibleTo(searcher, older.id)).toBe(false);
       expect(await isVisibleTo(searcher, close.id)).toBe(false);
 
       await saveFilters(searcher.id, {
-        showMe: "women",
+        genders: ["woman"],
         ...anyAge,
         maxDistanceKm: 50,
         respectPreferences: false,
@@ -312,10 +322,10 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
 
     it("never shows anyone to people of a gender they aren't open to", async () => {
       const her = await person("openToWomen", "woman");
-      await savePreferences(her.id, { showMe: "women", ...anyAge, maxDistanceKm: 50 });
+      await savePreferences(her.id, { genders: ["woman"], ...anyAge, maxDistanceKm: 50 });
       const man = await person("searchesWomen", "man");
       await saveFilters(man.id, {
-        showMe: "women",
+        genders: ["woman"],
         ...anyAge,
         maxDistanceKm: 200,
         respectPreferences: false,
@@ -328,13 +338,49 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
 
     it("keeps a search inside your preferences", async () => {
       const him = await person("searchInside", "man");
-      const everyone = { showMe: "everyone", ...anyAge, maxDistanceKm: 50 } as const;
+      const everyone = {
+        genders: ["woman", "man", "nonbinary"],
+        ...anyAge,
+        maxDistanceKm: 50,
+      } as const;
       await expect(saveFilters(him.id, everyone)).rejects.toBeInstanceOf(OutsidePreferencesError);
       await savePreferences(him.id, everyone);
       await saveFilters(him.id, everyone);
       // Narrowing preferences again drops the search gender he's no longer open to.
-      await savePreferences(him.id, { ...everyone, showMe: "women" });
+      await savePreferences(him.id, { ...everyone, genders: ["woman"] });
       expect((await getFilters(him.id))?.interestedIn).toEqual(["woman"]);
+    });
+  });
+
+  describe("gender options (ADR 0038)", () => {
+    const anyAge = { ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
+
+    it("lets people be open to any combination of genders, always both ways", async () => {
+      const nb = await person("nbOpenToWomen", "nonbinary");
+      await savePreferences(nb.id, { genders: ["woman"], ...anyAge });
+      const her = await person("womanOpenToWomenAndNb", "woman");
+      await savePreferences(her.id, { genders: ["woman", "nonbinary"], ...anyAge });
+      const him = await person("manOpenToWomenAndNb", "man");
+      await savePreferences(him.id, { genders: ["woman", "nonbinary"], ...anyAge });
+
+      expect(await isVisibleTo(her, nb.id)).toBe(true);
+      expect(await isVisibleTo(nb, her.id)).toBe(true);
+      // He's open to non-binary people, but they aren't open to men.
+      expect(await isVisibleTo(him, nb.id)).toBe(false);
+      expect(await isVisibleTo(nb, him.id)).toBe(false);
+    });
+
+    it("never uses gender details for matching, and shows them only as chosen", async () => {
+      const her = await person("transWoman", "woman");
+      await getDb()
+        .update(profiles)
+        .set({ genderDetails: ["trans_woman"] })
+        .where(eq(profiles.userId, her.id));
+      const him = await person("seesTransWoman", "man");
+      expect(await isVisibleTo(him, her.id)).toBe(true);
+      expect(await isVisibleTo(her, him.id)).toBe(true);
+      expect((await getVisibleProfile(him, her.id))?.genderDetails).toEqual(["Trans woman"]);
+      expect((await getVisibleProfile(her, him.id))?.genderDetails).toEqual([]);
     });
   });
 

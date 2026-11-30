@@ -24,13 +24,7 @@ import {
   profileInterests,
   profiles,
 } from "@/db/schema";
-import {
-  gendersFor,
-  personalityType,
-  SHOW_ME_VALUES,
-  type Gender,
-  type ShowMe,
-} from "@/profile/options";
+import { genderDetailLabels, personalityType, sortGenders, type Gender } from "@/profile/options";
 import { distanceLabel } from "./distance";
 import { answerLabel, SENSITIVE_FILTER_FIELDS, type FilterField } from "./filter-fields";
 import { matchesFilter, meetsDealbreakers, preferencesMatched } from "./filter-sql";
@@ -511,6 +505,8 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     firstName: p.firstName,
     age: row.age,
     bio: p.bio,
+    /** Only what they chose to add; never used for matching (ADR 0038). */
+    genderDetails: genderDetailLabels(p.genderDetails),
     distance: distanceLabel(row.meters),
     visiting: cityLabel(row.visiting),
     viewerSearchKm: row.viewerSearchKm as DistanceKm,
@@ -552,10 +548,6 @@ export class OutsidePreferencesError extends Error {
 
 const within = (genders: readonly Gender[], allowed: readonly Gender[]) =>
   genders.every((g) => allowed.includes(g));
-
-/** Which "Show me" choices a search can use: those within someone's preferences. */
-export const searchChoicesFor = (preferred: readonly Gender[]) =>
-  SHOW_ME_VALUES.filter((choice) => within(gendersFor(choice), preferred));
 
 /**
  * The viewer's search, as Discover uses it: their preferences wherever they haven't
@@ -602,13 +594,13 @@ export async function getFilters(userId: string) {
 
 /**
  * Saves the viewer's search. It never changes their preferences, so it never changes who
- * finds them. A "Show me" outside their preferences is refused, or with `clamp` (used by
+ * finds them. Genders outside their preferences are refused, or with `clamp` (used by
  * saved searches made before a preferences change) replaced by the preferences.
  */
 export async function saveFilters(
   userId: string,
   input: {
-    showMe: ShowMe;
+    genders: readonly Gender[];
     ageMin: number;
     ageMax: number;
     maxDistanceKm: DistanceKm;
@@ -623,8 +615,8 @@ export async function saveFilters(
     .from(profiles)
     .where(eq(profiles.userId, userId));
   if (!own) return;
-  const wanted = gendersFor(input.showMe);
-  const fits = within(wanted, own.interestedIn);
+  const wanted = sortGenders(input.genders);
+  const fits = wanted.length > 0 && within(wanted, own.interestedIn);
   if (!fits && !clamp) throw new OutsidePreferencesError();
   await getDb()
     .update(profiles)
@@ -649,9 +641,10 @@ export async function saveFilters(
  */
 export async function savePreferences(
   userId: string,
-  input: { showMe: ShowMe; ageMin: number; ageMax: number; maxDistanceKm: DistanceKm },
+  input: { genders: readonly Gender[]; ageMin: number; ageMax: number; maxDistanceKm: DistanceKm },
 ): Promise<void> {
-  const genders = gendersFor(input.showMe);
+  const genders = sortGenders(input.genders);
+  if (genders.length === 0) throw new Error("Preferences need at least one gender");
   await getDb()
     .update(profiles)
     .set({

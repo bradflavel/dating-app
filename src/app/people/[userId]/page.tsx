@@ -115,6 +115,9 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
             </span>
           )}
         </h1>
+        {person.genderDetails.length > 0 && (
+          <p className="text-body-s text-fg-muted -mt-4">{person.genderDetails.join(" · ")}</p>
+        )}
 
         {person.bio && (
           <p className="text-body-m text-fg break-words whitespace-pre-line">{person.bio}</p>

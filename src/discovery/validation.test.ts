@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { discoverParamsSchema, filtersSchema } from "./validation";
 
-const valid = { showMe: "women", ageMin: 25, ageMax: 35, maxDistanceKm: 25 };
+const valid = { genders: ["woman"], ageMin: 25, ageMax: 35, maxDistanceKm: 25 };
 
 describe("filtersSchema", () => {
   it("accepts sensible filters", () => {

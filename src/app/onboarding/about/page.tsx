@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { birthdayChange, getProfile } from "@/profile/data";
 import { guardStep } from "@/profile/guard";
-import { showMeFor } from "@/profile/options";
 import { StepHeader } from "../step-header";
 import { AboutForm } from "./about-form";
 
@@ -32,7 +31,8 @@ async function AboutStep() {
     firstName: profile?.firstName ?? user.name.split(" ")[0] ?? "",
     birthdate: profile?.birthdate ?? "",
     gender: profile?.gender ?? null,
-    showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
+    openTo: profile?.interestedIn ?? [],
+    genderDetails: profile?.genderDetails ?? [],
     bio: profile?.bio ?? "",
   };
   const change = profile ? birthdayChange(profile) : { allowed: true, until: null };

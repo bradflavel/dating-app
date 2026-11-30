@@ -72,7 +72,8 @@ export async function submitAbout(_: FormState, fd: FormData): Promise<FormState
     firstName: text(fd, "firstName"),
     birthdate: text(fd, "birthdate"),
     gender: text(fd, "gender"),
-    showMe: text(fd, "showMe"),
+    openTo: fd.getAll("openTo").map(String),
+    genderDetails: fd.getAll("genderDetails").map(String),
     bio: text(fd, "bio"),
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };

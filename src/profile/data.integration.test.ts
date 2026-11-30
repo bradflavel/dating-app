@@ -22,7 +22,7 @@ import {
   storedPosition,
   UnknownInterestError,
 } from "./data";
-import type { LifestyleInput } from "./validation";
+import type { AboutInput, LifestyleInput } from "./validation";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 
@@ -71,7 +71,7 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
       firstName: "Alex",
       birthdate: "1996-06-12",
       gender: "man",
-      showMe: "women",
+      openTo: ["woman"],
     });
   }
 
@@ -116,17 +116,17 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
       firstName: "Alex",
       birthdate: "1996-06-12",
       gender: "man",
-      showMe: "everyone",
+      openTo: ["woman", "man", "nonbinary"],
     });
     expect((await getProfile(userId))?.interestedIn).toEqual(["woman", "man", "nonbinary"]);
   });
 
   describe("birthdays", () => {
-    const about = (birthdate: string) => ({
+    const about = (birthdate: string): AboutInput => ({
       firstName: "Alex",
       birthdate,
-      gender: "man" as const,
-      showMe: "women" as const,
+      gender: "man",
+      openTo: ["woman"],
     });
     const finishedDaysAgo = (userId: string, days: number) =>
       getDb()
@@ -181,12 +181,12 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
   it("saves a bio, keeps it when left out, and the database caps its length", async () => {
     const userId = await newUser();
     await startProfile(userId);
-    const about = {
+    const about: AboutInput = {
       firstName: "Alex",
       birthdate: "1995-01-01",
       gender: "man",
-      showMe: "women",
-    } as const;
+      openTo: ["woman"],
+    };
     await saveAbout(userId, { ...about, bio: "Walks and dumplings." });
     await saveAbout(userId, about);
     expect((await getProfile(userId))?.bio).toBe("Walks and dumplings.");

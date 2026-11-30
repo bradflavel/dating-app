@@ -28,8 +28,9 @@ export default function Privacy() {
             is never shown to anyone.
           </li>
           <li>
-            <strong>Your profile:</strong> first name, birthday (only your age is shown), gender,
-            who you&rsquo;re open to, bio, interests and lifestyle answers.
+            <strong>Your profile:</strong> first name, birthday (only your age is shown), gender
+            (and any details you add), who you&rsquo;re open to, bio, interests and lifestyle
+            answers.
           </li>
           <li>
             <strong>Religion and politics,</strong> only if you answer and give consent.
