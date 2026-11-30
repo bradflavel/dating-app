@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { requireUser } from "@/auth/session";
 import { CrownIcon } from "@/components/icons";
+import { LocalDate } from "@/components/ui/local-date";
 import { NotificationSettings } from "@/components/notify/notification-settings";
 import { SiteLinks } from "@/components/site-links";
 import { getFilters } from "@/discovery/data";
@@ -54,9 +55,9 @@ async function Account() {
   if (!profile) redirect("/onboarding/about");
   const prefs = filters?.preferences;
   const staff = isDemoTester(user.email) || isModerator(user.email);
-  const renews =
-    subscription?.renewsOrEndsAt &&
-    subscription.renewsOrEndsAt.toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+  const renews = subscription?.renewsOrEndsAt && (
+    <LocalDate iso={subscription.renewsOrEndsAt.toISOString()} style="short" />
+  );
 
   return (
     <div className="flex flex-col gap-7">
@@ -106,11 +107,13 @@ async function Account() {
             <CrownIcon size={22} />
             Premium
             <span className="ml-auto text-sm font-semibold opacity-80">
-              {subscription?.endsAtPeriodEnd
-                ? `Ends ${renews}`
-                : renews
-                  ? `Renews ${renews}`
-                  : "Active"}{" "}
+              {subscription?.endsAtPeriodEnd ? (
+                <>Ends {renews}</>
+              ) : renews ? (
+                <>Renews {renews}</>
+              ) : (
+                "Active"
+              )}{" "}
               ›
             </span>
           </span>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { Field } from "@/components/ui/field";
 import { InfoTip } from "@/components/ui/info-tip";
+import { LocalDate } from "@/components/ui/local-date";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitAbout, type FormState } from "@/profile/actions";
@@ -24,7 +25,7 @@ export function AboutForm({
 }: {
   defaults: Defaults;
   editing: boolean;
-  /** Locked after the first week; `until` is when the one correction runs out. */
+  /** Locked after the first week; `until` (ISO) is when the one correction runs out. */
   birthday: { locked: boolean; until: string | null };
 }) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitAbout, {});
@@ -60,11 +61,7 @@ export function AboutForm({
             </InfoTip>
           </p>
           <p className="text-body-m text-fg">
-            {new Date(`${birthdate}T00:00:00`).toLocaleDateString("en-NZ", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            <LocalDate iso={birthdate} style="full" calendarDate />
           </p>
           <input type="hidden" name="birthdate" value={birthdate} />
         </div>
@@ -75,9 +72,13 @@ export function AboutForm({
           type="date"
           autoComplete="bday"
           hint={
-            birthday.until
-              ? `You can correct this once, until ${birthday.until}.`
-              : "Only your age is shown. You must be 18 or older."
+            birthday.until ? (
+              <>
+                You can correct this once, until <LocalDate iso={birthday.until} style="long" />.
+              </>
+            ) : (
+              "Only your age is shown. You must be 18 or older."
+            )
           }
           value={birthdate}
           onChange={(ev) => setBirthdate(ev.target.value)}

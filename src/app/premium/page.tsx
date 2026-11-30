@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { CheckIcon, ChevronLeftIcon, CrownIcon } from "@/components/icons";
+import { LocalDate } from "@/components/ui/local-date";
 import { BillingButton } from "@/components/premium/billing-button";
 import { billingConfigured } from "@/env";
 import { getSubscription, premiumPrice } from "@/premium/data";
@@ -10,8 +11,6 @@ import { ALWAYS_FREE, PREMIUM_FEATURES } from "@/premium/options";
 import { freshenSubscription } from "@/premium/sync";
 
 export const metadata: Metadata = { title: "Premium" };
-
-const day = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", year: "numeric" });
 
 /** Premium (ADR 0013, ADR 0028): convenience only, one published price, test mode. */
 export default function PremiumPage({ searchParams }: PageProps<"/premium">) {
@@ -55,9 +54,18 @@ async function Premium({ searchParams }: { searchParams: PageProps<"/premium">["
         <section className="bg-premium-subtle flex flex-col gap-3 rounded-xl p-5">
           <p className="text-heading-s text-fg font-semibold">You have Premium</p>
           <p className="text-body-s text-fg-muted">
-            {subscription.endsAtPeriodEnd
-              ? `It ends on ${day.format(subscription.renewsOrEndsAt)} and won't renew.`
-              : `It renews on ${day.format(subscription.renewsOrEndsAt)}.`}
+            {subscription.endsAtPeriodEnd ? (
+              <>
+                It ends on{" "}
+                <LocalDate iso={subscription.renewsOrEndsAt.toISOString()} style="full" /> and
+                won&rsquo;t renew.
+              </>
+            ) : (
+              <>
+                It renews on{" "}
+                <LocalDate iso={subscription.renewsOrEndsAt.toISOString()} style="full" />.
+              </>
+            )}
             {subscription.status === "past_due" &&
               " Your last payment didn't go through, so Stripe is trying again. Update your card to keep Premium."}
           </p>

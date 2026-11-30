@@ -39,10 +39,7 @@ async function AboutStep() {
   const birthday = {
     locked: !change.allowed,
     // Only shown once someone has finished signing up and the one correction is unused.
-    until:
-      change.allowed && change.until
-        ? change.until.toLocaleDateString("en-NZ", { day: "numeric", month: "long" })
-        : null,
+    until: change.allowed && change.until ? change.until.toISOString() : null,
   };
   return (
     // Keyed by the saved values, so the form rebuilds when they change (Next keeps the
