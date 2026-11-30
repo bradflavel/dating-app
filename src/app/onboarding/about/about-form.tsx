@@ -87,6 +87,11 @@ export function AboutForm({
       <ChoiceChips
         name="gender"
         legend="I am a"
+        legendExtra={
+          <InfoTip id="gender-tip" label="About choosing your gender">
+            Choose the gender you identify as. You can add more, like Trans woman, below.
+          </InfoTip>
+        }
         options={GENDERS}
         value={gender}
         onChange={setGender}
