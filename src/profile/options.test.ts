@@ -13,6 +13,9 @@ describe("gender helpers", () => {
   });
 
   it("labels gender details in a fixed order", () => {
-    expect(genderDetailLabels(["takatapui", "trans_woman"])).toEqual(["Trans woman", "Takatāpui"]);
+    expect(genderDetailLabels(["questioning", "trans_woman"])).toEqual([
+      "Trans woman",
+      "Questioning",
+    ]);
   });
 });

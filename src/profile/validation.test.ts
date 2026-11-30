@@ -89,10 +89,11 @@ describe("aboutSchema", () => {
   });
 
   it("allows up to three gender details", () => {
-    expect(about({ genderDetails: ["trans_woman", "takatapui"] }).success).toBe(true);
+    expect(about({ genderDetails: ["trans_woman", "genderqueer"] }).success).toBe(true);
     expect(about({ genderDetails: ["made_up"] }).success).toBe(false);
     expect(
-      about({ genderDetails: ["trans_woman", "takatapui", "genderqueer", "questioning"] }).success,
+      about({ genderDetails: ["trans_woman", "transgender", "genderqueer", "questioning"] })
+        .success,
     ).toBe(false);
   });
 

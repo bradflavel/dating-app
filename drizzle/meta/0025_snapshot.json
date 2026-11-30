@@ -1,5 +1,5 @@
 {
-  "id": "e7d23e29-3c13-4faf-bbc2-1660381c7eb6",
+  "id": "373217ff-4e22-4143-a6c8-2faa57e6a489",
   "prevId": "c22a6192-87f8-4402-8452-57cf90b3f015",
   "version": "7",
   "dialect": "postgresql",
@@ -2820,8 +2820,6 @@
         "genderqueer",
         "genderfluid",
         "agender",
-        "takatapui",
-        "faafafine",
         "questioning"
       ]
     },

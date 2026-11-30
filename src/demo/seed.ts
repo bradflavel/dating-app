@@ -113,8 +113,8 @@ const BIOS = [
 
 /** Some demo profiles add a gender detail, so the profile line can be seen (ADR 0038). */
 const DETAILS_FOR: Record<Gender, GenderDetail[]> = {
-  woman: ["trans_woman", "takatapui"],
-  man: ["trans_man", "takatapui"],
+  woman: ["trans_woman", "transgender"],
+  man: ["trans_man", "transgender"],
   nonbinary: ["genderqueer", "genderfluid", "agender"],
 };
 

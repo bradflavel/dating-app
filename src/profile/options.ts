@@ -37,8 +37,6 @@ export const GENDER_DETAILS = options([
   { value: "genderqueer", label: "Genderqueer" },
   { value: "genderfluid", label: "Genderfluid" },
   { value: "agender", label: "Agender" },
-  { value: "takatapui", label: "Takatāpui" },
-  { value: "faafafine", label: "Fa’afafine" },
   { value: "questioning", label: "Questioning" },
 ]);
 export const MAX_GENDER_DETAILS = 3;
