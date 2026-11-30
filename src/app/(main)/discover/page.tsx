@@ -81,8 +81,9 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
   return (
     <>
       <div className="flex items-center gap-2 px-2 pb-1">
-        {/* Only the chips scroll; the Filters button always stays in view. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+        {/* Only the chips scroll; the Filters button always stays in view. Chips fade out at
+            the right edge instead of being cut off against the button. */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
           {travel.active && travel.city && (
             <Link
               href="/travel"
@@ -100,6 +101,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
           {moreFilters > 0 && (
             <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
           )}
+          {/* Lets the last chip scroll clear of the fade. */}
+          <span aria-hidden className="w-4 shrink-0" />
         </div>
         <Link
           href="/filters"
