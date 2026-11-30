@@ -35,17 +35,18 @@ export function InfoTip({
       >
         <InfoIcon size={16} />
       </button>
-      <div
+      {/* A span, so a tip can sit inside a paragraph or label without breaking the HTML. */}
+      <span
         id={id}
         popover="auto"
         role="tooltip"
         onBeforeToggle={(e) => {
           if (e.newState === "open") place(e.currentTarget);
         }}
-        className="bg-inverse text-fg-inverse text-body-s fixed [inset:auto] m-0 rounded-lg p-4 shadow-lg"
+        className="bg-inverse text-fg-inverse text-body-s fixed [inset:auto] m-0 block rounded-lg p-4 font-normal shadow-lg"
       >
         {children}
-      </div>
+      </span>
     </>
   );
 }
