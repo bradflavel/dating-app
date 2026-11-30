@@ -83,7 +83,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
       <div className="flex items-center gap-2 px-2 pb-1">
         {/* Only the chips scroll; the Filters button always stays in view. Chips fade out at
             the right edge instead of being cut off against the button. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
+        <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
           {travel.active && travel.city && (
             <Link
               href="/travel"
