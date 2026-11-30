@@ -36,4 +36,11 @@ Each phase is delivered as one or more pull requests from `feat/*` branches, eac
 - **Search alerts** count people who joined since the last check, not people who newly fit because they changed filters or moved ([ADR 0030](adr/0030-saved-searches-and-alerts.md)).
 - **Data export**: a "download my data" option, to go with account deletion ([ADR 0032](adr/0032-account-deletion-and-data-retention.md)).
 - **Terms and Privacy** are drafts (`/terms`, `/privacy`). Before sign-ups open they need a contact address for privacy requests and a legal review.
+- **Going global**: dates already follow each person's language, region and time zone. The rest still assumes Australia and New Zealand:
+  - **Distances** are in km only. Miles need their own fixed steps, because the steps are what stops distance filters being used to narrow down where someone lives ([ADR 0031](adr/0031-privacy-hardening-after-review.md)).
+  - **Height** is in cm only. Add feet and inches.
+  - **Travel mode** offers Australian and New Zealand cities only ([ADR 0029](adr/0029-undo-and-travel-mode.md)). Use a world city list or a search.
+  - **Chat reminders** go out at 9:17 am Sydney time for everyone ([ADR 0026](adr/0026-realtime-signals-and-push-notifications.md)). Store each person's time zone and send in their morning.
+  - **The Premium price** is formatted for Australia, so an AUD price shows as "$9.99", which is ambiguous elsewhere. Show the currency to people outside Australia, or offer local prices through Stripe.
+  - **Text** is English only.
 - **App name and brand**: "Dating App" is a working title, set in `src/config/app.ts`.
