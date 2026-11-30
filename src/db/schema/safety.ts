@@ -50,6 +50,8 @@ export type ReportedProfile = {
   age: number;
   gender: string;
   isDemo: boolean;
+  /** Missing from reports made before bios existed. */
+  bio?: string;
   interests: string[];
   photoIds: string[];
 };

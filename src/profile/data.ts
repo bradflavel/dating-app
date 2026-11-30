@@ -77,6 +77,7 @@ export async function saveAbout(userId: string, input: AboutInput): Promise<void
     birthdate: input.birthdate,
     gender: input.gender,
     interestedIn: gendersFor(input.showMe),
+    ...(input.bio === undefined ? {} : { bio: input.bio }),
   };
   await getDb().transaction(async (tx) => {
     // Locked, so two corrections at once can't both get through.

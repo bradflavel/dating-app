@@ -178,6 +178,28 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
     });
   });
 
+  it("saves a bio, keeps it when left out, and the database caps its length", async () => {
+    const userId = await newUser();
+    await startProfile(userId);
+    const about = {
+      firstName: "Alex",
+      birthdate: "1995-01-01",
+      gender: "man",
+      showMe: "women",
+    } as const;
+    await saveAbout(userId, { ...about, bio: "Walks and dumplings." });
+    await saveAbout(userId, about);
+    expect((await getProfile(userId))?.bio).toBe("Walks and dumplings.");
+    await saveAbout(userId, { ...about, bio: "" });
+    expect((await getProfile(userId))?.bio).toBe("");
+    await expect(
+      getDb()
+        .update(profiles)
+        .set({ bio: "a".repeat(501) })
+        .where(eq(profiles.userId, userId)),
+    ).rejects.toThrow();
+  });
+
   it("replaces interests rather than appending, and rejects unknown ones", async () => {
     const userId = await newUser();
     await startProfile(userId);

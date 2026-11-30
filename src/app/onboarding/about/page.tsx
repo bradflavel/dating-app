@@ -15,7 +15,7 @@ export default function AboutPage() {
       <StepHeader
         step={1}
         title="About you"
-        subtitle="Only your first name and age appear on your profile."
+        subtitle="Your first name, age and bio appear on your profile."
       />
       <Suspense fallback={<p className="text-body-m text-fg-muted">Loading…</p>}>
         <AboutStep />
@@ -33,6 +33,7 @@ async function AboutStep() {
     birthdate: profile?.birthdate ?? "",
     gender: profile?.gender ?? null,
     showMe: profile ? (showMeFor(profile.interestedIn) ?? null) : null,
+    bio: profile?.bio ?? "",
   };
   const change = profile ? birthdayChange(profile) : { allowed: true, until: null };
   const birthday = {

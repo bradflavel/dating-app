@@ -172,6 +172,7 @@ async function snapshotProfile(tx: Tx, userId: string): Promise<ReportedProfile 
       age: sql<number>`extract(year from age(current_date, ${profiles.birthdate}))::int`,
       gender: profiles.gender,
       isDemo: profiles.isDemo,
+      bio: profiles.bio,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));

@@ -182,6 +182,10 @@ describe.skipIf(!adminUrl)("safety (real Postgres)", () => {
 
   it("keeps its own copy of the profile and conversation in a report, and blocks", async () => {
     const { alex, maya } = await matchedPair();
+    await getDb()
+      .update(profiles)
+      .set({ bio: "DM me elsewhere" })
+      .where(eq(profiles.userId, maya.id));
     await reportPerson(alex, maya.id, { reason: "harassment", details: "  Rude after this.  " });
 
     const [report] = await getDb().select().from(reports);
@@ -192,7 +196,11 @@ describe.skipIf(!adminUrl)("safety (real Postgres)", () => {
       details: "Rude after this.",
       status: "open",
     });
-    expect(report.profile).toMatchObject({ firstName: "Maya", age: expect.any(Number) });
+    expect(report.profile).toMatchObject({
+      firstName: "Maya",
+      age: expect.any(Number),
+      bio: "DM me elsewhere",
+    });
     expect(report.profile.photoIds).toHaveLength(1);
     expect(await isVisibleTo(alex, maya.id)).toBe(false);
 

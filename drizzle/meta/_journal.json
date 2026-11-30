@@ -169,6 +169,13 @@
       "when": 1795994972420,
       "tag": "0023_birthday_correction",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796001172419,
+      "tag": "0024_bio",
+      "breakpoints": true
     }
   ]
 }

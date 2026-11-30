@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanBio } from "@/text/clean";
 import {
   BODY_TYPE_VALUES,
   DRINKING_VALUES,
@@ -6,6 +7,7 @@ import {
   HEIGHT_CM,
   KIDS_VALUES,
   MAX_AGE,
+  MAX_BIO,
   MAX_INTERESTS,
   MIN_AGE,
   MIN_INTERESTS,
@@ -54,6 +56,12 @@ export function aboutSchema(today: Date = new Date()) {
       .refine((v) => ageOn(v, today) <= MAX_AGE, "Check your birthday"),
     gender: z.enum(GENDER_VALUES, "Choose an option"),
     showMe: z.enum(SHOW_ME_VALUES, "Choose who you'd like to see"),
+    /** Optional. Left out, the saved bio is kept. */
+    bio: z
+      .string()
+      .transform(cleanBio)
+      .pipe(z.string().max(MAX_BIO, `Keep it under ${MAX_BIO} characters`))
+      .optional(),
   });
 }
 export type AboutInput = z.infer<ReturnType<typeof aboutSchema>>;

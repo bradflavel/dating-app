@@ -73,6 +73,7 @@ export async function submitAbout(_: FormState, fd: FormData): Promise<FormState
     birthdate: text(fd, "birthdate"),
     gender: text(fd, "gender"),
     showMe: text(fd, "showMe"),
+    bio: text(fd, "bio"),
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   const slow = await tooMany(user.id, "profile");

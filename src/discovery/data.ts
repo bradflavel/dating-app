@@ -510,6 +510,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     userId: p.userId,
     firstName: p.firstName,
     age: row.age,
+    bio: p.bio,
     distance: distanceLabel(row.meters),
     visiting: cityLabel(row.visiting),
     viewerSearchKm: row.viewerSearchKm as DistanceKm,

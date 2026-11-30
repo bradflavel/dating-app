@@ -6,13 +6,14 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/components/ui/use-form-action";
 import { submitAbout, type FormState } from "@/profile/actions";
-import { GENDERS, SHOW_ME } from "@/profile/options";
+import { GENDERS, MAX_BIO, SHOW_ME } from "@/profile/options";
 
 type Defaults = {
   firstName: string;
   birthdate: string;
   gender: string | null;
   showMe: string | null;
+  bio: string;
 };
 
 export function AboutForm({
@@ -31,6 +32,7 @@ export function AboutForm({
   const [birthdate, setBirthdate] = useState(defaults.birthdate);
   const [gender, setGender] = useState(defaults.gender);
   const [showMe, setShowMe] = useState(defaults.showMe);
+  const [bio, setBio] = useState(defaults.bio);
   const e = state.errors ?? {};
 
   return (
@@ -94,6 +96,32 @@ export function AboutForm({
         onChange={setShowMe}
         error={e.showMe}
       />
+      <div className="flex flex-col gap-2">
+        <label htmlFor="bio" className="text-label-s text-fg-muted font-semibold">
+          About me <span className="font-normal">(optional)</span>
+        </label>
+        <textarea
+          id="bio"
+          name="bio"
+          value={bio}
+          onChange={(ev) => setBio(ev.target.value)}
+          maxLength={MAX_BIO}
+          rows={5}
+          placeholder="What's a good Sunday for you?"
+          aria-invalid={e.bio ? true : undefined}
+          aria-describedby={e.bio ? "bio-error" : "bio-count"}
+          className="bg-surface text-fg text-body-m border-border focus:border-border-brand rounded-md border px-4 py-3 outline-none"
+        />
+        {e.bio ? (
+          <p id="bio-error" role="alert" className="text-fg-danger text-body-s">
+            {e.bio}
+          </p>
+        ) : (
+          <p id="bio-count" className="text-caption text-fg-subtle text-right">
+            {bio.length} / {MAX_BIO}
+          </p>
+        )}
+      </div>
       <div className="mt-auto pt-4">
         <SubmitButton pending={pending}>{editing ? "Save" : "Continue"}</SubmitButton>
       </div>

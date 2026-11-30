@@ -124,6 +124,11 @@ function ReportCard({ report: r }: { report: QueueItem }) {
         <p className="text-body-s text-fg">
           {r.profile.gender}. Interests: {r.profile.interests.join(", ") || "none"}
         </p>
+        {r.profile.bio && (
+          <blockquote className="bg-subtle text-body-s text-fg rounded-lg p-3 whitespace-pre-wrap">
+            {r.profile.bio}
+          </blockquote>
+        )}
         {r.stillHere && r.profile.photoIds.length > 0 && (
           <ul className="flex gap-2 overflow-x-auto">
             {r.profile.photoIds.map((id) => (

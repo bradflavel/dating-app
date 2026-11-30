@@ -46,6 +46,17 @@ describe("aboutSchema", () => {
     },
   );
 
+  it("cleans an optional bio and limits its length", () => {
+    expect(about().data?.bio).toBe(undefined);
+    const ok = about({ bio: "  Walks and dumplings.\u200B  " });
+    expect(ok.data?.bio).toBe("Walks and dumplings.");
+    // The limit applies after cleaning, so invisible padding doesn't count.
+    expect(about({ bio: `${"a".repeat(500)}\u200B\u200B` }).success).toBe(true);
+    const long = about({ bio: "a".repeat(501) });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(fieldErrors(long.error).bio).toMatch(/500/);
+  });
+
   it("rejects implausible ages", () => {
     expect(about({ birthdate: "1900-01-01" }).success).toBe(false);
   });

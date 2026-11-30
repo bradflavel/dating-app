@@ -106,6 +106,8 @@ export function showMeFor(genders: readonly Gender[]): ShowMe | undefined {
   return undefined;
 }
 
+/** A short bio, shown at the top of your profile. */
+export const MAX_BIO = 500;
 export const MIN_AGE = 18;
 export const MAX_AGE = 100;
 export const MIN_INTERESTS = 3;

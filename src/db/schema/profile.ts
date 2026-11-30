@@ -33,6 +33,7 @@ import {
   DRINKING_VALUES,
   GENDER_VALUES,
   KIDS_VALUES,
+  MAX_BIO,
   POLITICS_VALUES,
   RELIGION_VALUES,
   SMOKING_VALUES,
@@ -70,6 +71,8 @@ export const profiles = pgTable(
     birthdateChangedAt: timestamp({ withTimezone: true }),
     gender: genderEnum().notNull(),
     interestedIn: genderEnum().array().notNull(),
+    /** A short bio, cleaned on save (src/text/clean.ts). Empty means none. */
+    bio: text().notNull().default(""),
     // Step 3: lifestyle & values (all optional)
     personality: smallint(), // 0 = introvert … 100 = extrovert
     drinking: drinkingEnum(),
@@ -129,6 +132,7 @@ export const profiles = pgTable(
       "profiles_travel_both_or_neither",
       sql`(${t.travelCity} is null) = (${t.travelLocation} is null)`,
     ),
+    check("profiles_bio_length", sql`char_length(${t.bio}) <= ${sql.raw(String(MAX_BIO))}`),
     check(
       "profiles_age_filter_range",
       sql`${t.ageMin} >= 18 and ${t.ageMax} <= 100 and ${t.ageMin} <= ${t.ageMax}`,

@@ -138,7 +138,11 @@ async function Account() {
       )}
 
       <Group title="Your profile">
-        <Row href="/onboarding/about" label="About you" detail={profile.firstName} />
+        <Row
+          href="/onboarding/about"
+          label="About you"
+          detail={profile.bio ? profile.firstName : "Add a bio"}
+        />
         <Row
           href="/onboarding/photos"
           label="Photos"

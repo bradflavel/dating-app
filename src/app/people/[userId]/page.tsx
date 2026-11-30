@@ -116,6 +116,10 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
           )}
         </h1>
 
+        {person.bio && (
+          <p className="text-body-m text-fg break-words whitespace-pre-line">{person.bio}</p>
+        )}
+
         {!isSelf && (
           <section className="bg-brand-subtle flex flex-col gap-3 rounded-xl p-5">
             <h2 className="text-heading-s text-fg flex items-center gap-2 font-semibold">
