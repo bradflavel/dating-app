@@ -20,7 +20,7 @@ import { likeAllowance } from "@/likes/data";
 import { LIKE_WINDOW_HOURS } from "@/likes/options";
 import { getTravel } from "@/premium/travel";
 import { onboardingStatus } from "@/profile/guard";
-import { SHOW_ME, showMeFor } from "@/profile/options";
+import { gendersLabel } from "@/profile/options";
 import { SortSelect } from "./sort-select";
 
 export const metadata: Metadata = { title: "Discover" };
@@ -76,13 +76,13 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
     ([list], ms) => `discover: ${ms} ms, ${list.people.length} of ${list.total} people, ${view}`,
   );
   const premium = allowance.remaining === null;
-  const showMe = filters && SHOW_ME.find((s) => s.value === showMeFor(filters.interestedIn));
 
   return (
     <>
       <div className="flex items-center gap-2 px-2 pb-1">
-        {/* Only the chips scroll; the Filters button always stays in view. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+        {/* Only the chips scroll; the Filters button always stays in view. Chips fade out at
+            the right edge instead of being cut off against the button. */}
+        <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
           {travel.active && travel.city && (
             <Link
               href="/travel"
@@ -92,7 +92,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
               {travel.city.label}
             </Link>
           )}
-          <FilterChip>{`${showMe?.label ?? "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
+          <FilterChip>{`${filters ? gendersLabel(filters.interestedIn) : "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
           <FilterChip>{`≤ ${filters?.maxDistanceKm} km`}</FilterChip>
           {filters && !filters.respectPreferences && <FilterChip>Wider search</FilterChip>}
           {filters?.hideLiked && <FilterChip>Liked hidden</FilterChip>}
@@ -100,6 +100,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
           {moreFilters > 0 && (
             <FilterChip>{`+${moreFilters} filter${moreFilters === 1 ? "" : "s"}`}</FilterChip>
           )}
+          {/* Lets the last chip scroll clear of the fade. */}
+          <span aria-hidden className="w-4 shrink-0" />
         </div>
         <Link
           href="/filters"

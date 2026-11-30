@@ -1,0 +1,2 @@
+CREATE TYPE "public"."gender_detail" AS ENUM('trans_woman', 'trans_man', 'transgender', 'genderqueer', 'genderfluid', 'agender', 'questioning');--> statement-breakpoint
+ALTER TABLE "profiles" ADD COLUMN "gender_details" "gender_detail"[] DEFAULT '{}' NOT NULL;

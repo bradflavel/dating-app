@@ -15,7 +15,7 @@ const about = (over: Record<string, unknown> = {}) =>
     firstName: "Alex",
     birthdate: "1996-06-12",
     gender: "man",
-    showMe: "women",
+    openTo: ["woman"],
     ...over,
   });
 
@@ -46,6 +46,17 @@ describe("aboutSchema", () => {
     },
   );
 
+  it("cleans an optional bio and limits its length", () => {
+    expect(about().data?.bio).toBe(undefined);
+    const ok = about({ bio: "  Walks and dumplings.\u200B  " });
+    expect(ok.data?.bio).toBe("Walks and dumplings.");
+    // The limit applies after cleaning, so invisible padding doesn't count.
+    expect(about({ bio: `${"a".repeat(500)}\u200B\u200B` }).success).toBe(true);
+    const long = about({ bio: "a".repeat(501) });
+    expect(long.success).toBe(false);
+    if (!long.success) expect(fieldErrors(long.error).bio).toMatch(/500/);
+  });
+
   it("rejects implausible ages", () => {
     expect(about({ birthdate: "1900-01-01" }).success).toBe(false);
   });
@@ -69,9 +80,26 @@ describe("aboutSchema", () => {
     expect(r.success && r.data.firstName).toBe("Alex");
   });
 
+  it("accepts any combination of genders to be open to, in a fixed order", () => {
+    expect(about({ openTo: ["nonbinary", "woman", "woman"] }).data?.openTo).toEqual([
+      "woman",
+      "nonbinary",
+    ]);
+    expect(about({ openTo: [] }).success).toBe(false);
+  });
+
+  it("allows up to three gender details", () => {
+    expect(about({ genderDetails: ["trans_woman", "genderqueer"] }).success).toBe(true);
+    expect(about({ genderDetails: ["made_up"] }).success).toBe(false);
+    expect(
+      about({ genderDetails: ["trans_woman", "transgender", "genderqueer", "questioning"] })
+        .success,
+    ).toBe(false);
+  });
+
   it("only accepts known genders and show-me options", () => {
     expect(about({ gender: "robot" }).success).toBe(false);
-    expect(about({ showMe: "anyone" }).success).toBe(false);
+    expect(about({ openTo: ["anyone"] }).success).toBe(false);
   });
 });
 

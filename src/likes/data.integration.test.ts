@@ -164,7 +164,7 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     });
 
     // "Hide people I've liked or matched with".
-    const base = { showMe: "women", ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
+    const base = { genders: ["woman"], ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
     await saveFilters(alex.id, { ...base, hideLiked: true });
     expect(await relations()).toEqual({ [untouched.id]: "none" });
 
@@ -189,7 +189,7 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     await likePerson(matched, alex.id);
     await likePerson(alex, matched.id);
     // Even with "show passed" on, a passed person isn't offered again to swipe on.
-    const base = { showMe: "women", ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
+    const base = { genders: ["woman"], ageMin: 18, ageMax: 100, maxDistanceKm: 50 } as const;
     await saveFilters(alex.id, { ...base, showPassed: true });
 
     const swipe = await listDiscover(alex, { sort: "common", pages: 1, undecided: true });
@@ -226,7 +226,12 @@ describe.skipIf(!adminUrl)("likes and matches (real Postgres)", () => {
     await likePerson(alex, maya.id);
     await likePerson(maya, alex.id);
 
-    await savePreferences(alex.id, { showMe: "men", ageMin: 18, ageMax: 100, maxDistanceKm: 50 });
+    await savePreferences(alex.id, {
+      genders: ["man"],
+      ageMin: 18,
+      ageMax: 100,
+      maxDistanceKm: 50,
+    });
     expect(await canSeeProfile(alex, maya.id)).toBe(true);
     expect(await canSeeProfile(maya, alex.id)).toBe(true);
     expect(await canViewPhotos(maya, alex.id)).toBe(true);

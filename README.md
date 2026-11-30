@@ -88,7 +88,7 @@ In production, Discover's data takes 16–190 ms per load. Testers can add the s
 
 ## Documentation
 
-- [Decision records](docs/adr/README.md): why things are the way they are, 37 so far
+- [Decision records](docs/adr/README.md): why things are the way they are, 38 so far
 - [Roadmap](docs/roadmap.md): phases, what's done, known follow-ups
 - [Design](docs/design.md): the Figma design system and screens
 - [Security](docs/security/) and [performance](docs/performance/) write-ups
@@ -140,5 +140,6 @@ The app is deployed but not open to sign-ups. Before anyone else joins, I'd add:
 - bot protection on sign-up
 - longer log retention
 - an appeal route for suspensions
+- reviewed Terms and Privacy pages, with a contact address (drafts are in the app)
 
 All of these are listed in the [threat model](docs/security/threat-model.md#residual-risks-i-accept-for-now) and the [roadmap](docs/roadmap.md).

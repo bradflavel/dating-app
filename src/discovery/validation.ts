@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { SHOW_ME_VALUES } from "@/profile/options";
+import { gendersSchema } from "@/profile/validation";
 import { FILTER_FIELDS } from "./filter-fields";
 import { AGE_FILTER, DEFAULT_SORT, DISTANCE_STEPS_KM, SORT_VALUES } from "./options";
 
 const basics = {
-  showMe: z.enum(SHOW_ME_VALUES, "Choose who you'd like to see"),
+  genders: gendersSchema,
   ageMin: z.number().int().min(AGE_FILTER.min).max(AGE_FILTER.max),
   ageMax: z.number().int().min(AGE_FILTER.min).max(AGE_FILTER.max),
   maxDistanceKm: z.union(

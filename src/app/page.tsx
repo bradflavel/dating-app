@@ -2,20 +2,33 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/auth/session";
+import { SiteLinks } from "@/components/site-links";
 import { SignInButton } from "./sign-in-button";
-import { WelcomeHero } from "./welcome-hero";
+import { WelcomeHero, WelcomePoints } from "./welcome-hero";
 
 export default function Welcome({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end gap-8 px-6 pt-16 pb-10">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 pt-10 pb-8">
       <WelcomeHero />
-      {/* Reading the session is request-time, so it streams in behind this boundary. */}
-      <Suspense fallback={<SignInButton />}>
-        <WelcomeActions searchParams={searchParams} />
-      </Suspense>
-      <p className="text-caption text-fg-subtle text-center">
-        By continuing you agree to the Terms and Privacy Policy. You must be 18 or older.
-      </p>
+      <div className="flex flex-col gap-3">
+        {/* Reading the session is request-time, so it streams in behind this boundary. */}
+        <Suspense fallback={<SignInButton />}>
+          <WelcomeActions searchParams={searchParams} />
+        </Suspense>
+        <p className="text-caption text-fg-subtle text-center">
+          By continuing you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-2">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2">
+            Privacy Policy
+          </Link>
+          . You must be 18 or older.
+        </p>
+      </div>
+      <WelcomePoints />
+      <SiteLinks />
     </main>
   );
 }

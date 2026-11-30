@@ -8,7 +8,8 @@ import { getFilterSettings, saveFilterSettings } from "@/discovery/filters";
 import { FILTER_OPTIONS } from "@/discovery/filter-fields";
 import { filterSettingsSchema, filtersSchema } from "@/discovery/validation";
 import { notifySearchAlert } from "@/notify/events";
-import { SHOW_ME, SHOW_ME_VALUES, showMeFor } from "@/profile/options";
+import { GENDER_VALUES, gendersLabel, type Gender } from "@/profile/options";
+import { gendersSchema } from "@/profile/validation";
 import { hasPremium } from "./data";
 import { premiumActive } from "./sql";
 
@@ -34,18 +35,34 @@ const nameSchema = z
   .min(1, "Give the search a name.")
   .max(40, "Keep the name under 40 characters.");
 
+/** Searches saved before ADR 0038 kept a single "Show me" choice instead of genders. */
+const LEGACY_SHOW_ME: Record<string, Gender[]> = {
+  women: ["woman"],
+  men: ["man"],
+  everyone: [...GENDER_VALUES],
+};
+
+function withGenders(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || "genders" in raw || !("showMe" in raw)) return raw;
+  const { showMe, ...rest } = raw as Record<string, unknown>;
+  return { ...rest, genders: LEGACY_SHOW_ME[String(showMe)] };
+}
+
 /** What a stored search must look like to be used; anything else is ignored. */
-const storedSchema = z.object({
-  showMe: z.enum(SHOW_ME_VALUES),
-  ageMin: z.number().int(),
-  ageMax: z.number().int(),
-  maxDistanceKm: z.number().int(),
-  // Searches saved before ADR 0037 respected everyone's preferences.
-  respectPreferences: z.boolean().default(true),
-  hideLiked: z.boolean(),
-  showPassed: z.boolean(),
-  settings: filterSettingsSchema,
-});
+const storedSchema = z.preprocess(
+  withGenders,
+  z.object({
+    genders: gendersSchema,
+    ageMin: z.number().int(),
+    ageMax: z.number().int(),
+    maxDistanceKm: z.number().int(),
+    // Searches saved before ADR 0037 respected everyone's preferences.
+    respectPreferences: z.boolean().default(true),
+    hideLiked: z.boolean(),
+    showPassed: z.boolean(),
+    settings: filterSettingsSchema,
+  }),
+);
 
 /** The same filters always give the same key, whatever order they were saved in. */
 function filtersKey(f: z.infer<typeof storedSchema>): string {
@@ -54,7 +71,7 @@ function filtersKey(f: z.infer<typeof storedSchema>): string {
     .map((s) => ({ ...s, values: [...new Set(s.values)].sort() }))
     .sort((a, b) => a.field.localeCompare(b.field));
   return JSON.stringify([
-    f.showMe,
+    f.genders,
     f.ageMin,
     f.ageMax,
     f.maxDistanceKm,
@@ -96,7 +113,7 @@ async function currentFilters(userId: string) {
   ]);
   if (!filters) return null;
   return {
-    showMe: showMeFor(filters.interestedIn) ?? "everyone",
+    genders: filters.interestedIn,
     ageMin: filters.ageMin,
     ageMax: filters.ageMax,
     maxDistanceKm: filters.maxDistanceKm,
@@ -109,9 +126,8 @@ async function currentFilters(userId: string) {
 
 function summary(f: z.infer<typeof storedSchema>): string {
   const more = f.settings.filter((s) => s.values.length > 0).length;
-  const showMe = SHOW_ME.find((o) => o.value === f.showMe)?.label ?? "Everyone";
   return [
-    `${showMe} ${f.ageMin}–${f.ageMax}`,
+    `${gendersLabel(f.genders)} ${f.ageMin}–${f.ageMax}`,
     `≤\u00a0${f.maxDistanceKm}\u00a0km`,
     !f.respectPreferences && "beyond their preferences",
     more > 0 && `+${more} filters`,

@@ -11,7 +11,7 @@ A dating app holds some of the most sensitive data people share online: who they
 | -------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Location                               | Finding where someone lives enables stalking                   | `profiles.location`, rounded to ~1 km ([ADR 0018](../adr/0018-profile-data-location-and-consent.md))                                               |
 | Photos                                 | Identity; sharing outside the app; scraping                    | Vercel Blob, served only through an access-checked route ([ADR 0019](../adr/0019-private-photos-processed-on-the-server.md))                       |
-| Orientation and gender                 | Being outed can be dangerous                                   | `profiles.gender`, `interested_in`                                                                                                                 |
+| Orientation and gender                 | Being outed can be dangerous                                   | `profiles.gender`, `interested_in`, and `gender_details` (shown only when added, never matched: [ADR 0038](../adr/0038-gender-options.md))         |
 | Sensitive answers (religion, politics) | Special-category data; consent-based                           | `profiles`, shown only if the person chooses ([ADR 0015](../adr/0015-sensitive-profile-data-and-filters.md))                                       |
 | Messages                               | Private conversations; evidence in reports                     | `messages`, `report_messages` ([ADR 0023](../adr/0023-messaging-between-matches.md), [ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)) |
 | Who likes whom, blocks, reports        | Social harm if revealed (a block or report is never announced) | `likes`, `passes`, `blocks`, `reports`                                                                                                             |
@@ -62,12 +62,13 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 - **Changing other people's data:** every write is scoped to the session user in the data layer, under row locks where a race matters (likes, matches, messages, closures, Premium syncs).
 - **Cross-site scripting:** React escapes everything it renders, and no user content goes through `dangerouslySetInnerHTML`. Behind that, a Content Security Policy stops pages loading scripts from, or sending data to, any host but this site and Ably. It's enforced, after a report-only period with no violations, and anything it blocks is still reported ([ADR 0034](../adr/0034-content-security-policy.md)).
 - **SQL injection:** all queries are built with Drizzle's parameterised `sql` templates. There is no string concatenation into SQL.
+- **Bios:** plain text, shown with React's escaping and never as links. Invisible characters (such as right-to-left overrides) are removed, blank lines are limited, and the database caps the length at 500 characters.
 - **Uploads:** photos are decoded and re-encoded on the server, with size and pixel limits, which strips all metadata (including GPS) ([ADR 0019](../adr/0019-private-photos-processed-on-the-server.md)).
 - **Premium from the browser:** impossible by design. Premium comes only from Stripe's own record, tagged with the owner and environment.
 
 ### Repudiation (denying what happened)
 
-- Reports keep their own copy of the profile and the last 200 messages, so evidence survives deletion by either person ([ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)).
+- Reports keep their own copy of the profile (including the bio) and the last 200 messages, so evidence survives deletion by either person ([ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)).
 - Stripe events are recorded by id. Consent to sensitive fields is logged with the policy version.
 - Each daily job run is recorded (counts only) and shown to moderators ([ADR 0032](../adr/0032-account-deletion-and-data-retention.md)).
 - **Gap:** there's no general audit log of moderator actions. That's acceptable with one moderator, and needed if there are ever more.

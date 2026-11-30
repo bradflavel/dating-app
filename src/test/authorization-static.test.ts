@@ -155,7 +155,12 @@ describe("photo access", () => {
 });
 
 /** Pages anyone may open without signing in. Everything else must check the session. */
-const PUBLIC_PAGES = new Set(["app/page.tsx", "app/how-matching-works/page.tsx"]);
+const PUBLIC_PAGES = new Set([
+  "app/page.tsx",
+  "app/how-matching-works/page.tsx",
+  "app/terms/page.tsx",
+  "app/privacy/page.tsx",
+]);
 
 describe("pages", () => {
   const pages = files(join(root, "app"), (n) => n === "page.tsx").map(rel);

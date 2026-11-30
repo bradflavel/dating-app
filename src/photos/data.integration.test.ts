@@ -66,7 +66,7 @@ describe.skipIf(!adminUrl)("photo data (real Postgres)", () => {
       firstName: "Alex",
       birthdate: "1996-06-12",
       gender: "man",
-      showMe: "women",
+      openTo: ["woman"],
     });
     return id;
   }

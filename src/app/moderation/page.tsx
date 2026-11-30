@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChatTime } from "@/components/chat/chat-time";
 import { ChevronLeftIcon } from "@/components/icons";
+import { LocalDate } from "@/components/ui/local-date";
 import { dismiss, lift, suspend } from "@/moderation/actions";
 import { requireModerator } from "@/moderation/access";
 import { listOpenReports, listSuspended, type QueueItem } from "@/moderation/data";
@@ -122,8 +123,14 @@ function ReportCard({ report: r }: { report: QueueItem }) {
       <div className="flex flex-col gap-2">
         <p className="text-label-s text-fg-muted font-semibold">Profile when reported</p>
         <p className="text-body-s text-fg">
-          {r.profile.gender}. Interests: {r.profile.interests.join(", ") || "none"}
+          {[r.profile.gender, ...(r.profile.genderDetails ?? [])].join(", ")}. Interests:{" "}
+          {r.profile.interests.join(", ") || "none"}
         </p>
+        {r.profile.bio && (
+          <blockquote className="bg-subtle text-body-s text-fg rounded-lg p-3 whitespace-pre-wrap">
+            {r.profile.bio}
+          </blockquote>
+        )}
         {r.stillHere && r.profile.photoIds.length > 0 && (
           <ul className="flex gap-2 overflow-x-auto">
             {r.profile.photoIds.map((id) => (
@@ -194,11 +201,7 @@ function ReportCard({ report: r }: { report: QueueItem }) {
   );
 }
 
-const when = new Intl.DateTimeFormat("en-AU", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Australia/Sydney",
-});
+const when = (date: Date) => <LocalDate iso={date.toISOString()} style="dateTime" />;
 
 /** What the daily job did recently (ADR 0032), since logs only last an hour. */
 function JobRuns({ runs }: { runs: Awaited<ReturnType<typeof recentRuns>> }) {
@@ -214,7 +217,7 @@ function JobRuns({ runs }: { runs: Awaited<ReturnType<typeof recentRuns>> }) {
           {runs.map((run) => (
             <li key={run.id} className="flex flex-col gap-1 px-4 py-3">
               <span className="text-body-s text-fg font-semibold">
-                {when.format(run.startedAt)} ·{" "}
+                {when(run.startedAt)} ·{" "}
                 {run.ok === null ? (
                   <span className="text-fg-muted">running or stopped</span>
                 ) : run.ok ? (
@@ -262,7 +265,7 @@ function PolicyReports({
                 {v.directive} blocked {v.blocked}
               </span>
               <span className="text-caption text-fg-muted">
-                {v.page} · {v.count}× · last {when.format(v.lastSeen)}
+                {v.page} · {v.count}× · last {when(v.lastSeen)}
               </span>
             </li>
           ))}

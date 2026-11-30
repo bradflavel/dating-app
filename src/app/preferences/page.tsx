@@ -7,7 +7,6 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { InfoTip } from "@/components/ui/info-tip";
 import { getFilters } from "@/discovery/data";
 import { onboardingStatus } from "@/profile/guard";
-import { showMeFor } from "@/profile/options";
 import { PreferencesForm } from "./preferences-form";
 
 export const metadata: Metadata = { title: "Your preferences" };
@@ -41,7 +40,7 @@ async function Preferences() {
   if (!filters) redirect("/onboarding/about");
   const p = filters.preferences;
   const defaults = {
-    showMe: showMeFor(p.interestedIn) ?? null,
+    genders: p.interestedIn,
     ageMin: p.ageMin,
     ageMax: p.ageMax,
     maxDistanceKm: p.maxDistanceKm,

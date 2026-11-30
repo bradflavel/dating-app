@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
+import { InfoTip } from "@/components/ui/info-tip";
 import { sendTestPush, turnOffPush, turnOnPush } from "@/push/actions";
 
 type State =
@@ -158,12 +159,12 @@ export function NotificationSettings({ publicKey }: { publicKey: string | null }
       )}
       {(state === "off" || state === "on") && (
         <>
-          <p className="text-body-m text-fg font-semibold">
-            {state === "on" ? "On for this device" : "Off on this device"}
-          </p>
-          <p className="text-body-s text-fg-muted">
-            New messages, matches, reminders and closed chats. Notifications never show what a
-            message says.
+          <p className="text-body-m text-fg flex items-center gap-2 font-semibold">
+            Notifications {state === "on" ? "on" : "off"} for this device
+            <InfoTip id="notify-tip" label="About notifications">
+              New messages, matches, reminders and closed chats. They never show what a message
+              says.
+            </InfoTip>
           </p>
           <div className="flex flex-wrap gap-2">
             {state === "off" ? (

@@ -10,3 +10,16 @@ const INVISIBLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]|(?![‌‍])\p{Cf}/
 export function withoutInvisible(text: string): string {
   return text.replace(INVISIBLE, "");
 }
+
+/**
+ * Tidies a bio: invisible characters removed, trailing spaces trimmed from each line,
+ * and no more than one blank line in a row, so a bio can't push a profile out of shape.
+ */
+export function cleanBio(text: string): string {
+  return withoutInvisible(text.replace(/\r\n?/g, "\n"))
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

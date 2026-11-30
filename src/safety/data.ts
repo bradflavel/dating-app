@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { canSeeProfile, type Viewer } from "@/discovery/data";
 import { notifyQuietly } from "@/notify/events";
+import { genderDetailLabels } from "@/profile/options";
 import {
   MAX_REPORT_DETAILS,
   MIN_OTHER_DETAILS,
@@ -172,6 +173,8 @@ async function snapshotProfile(tx: Tx, userId: string): Promise<ReportedProfile 
       age: sql<number>`extract(year from age(current_date, ${profiles.birthdate}))::int`,
       gender: profiles.gender,
       isDemo: profiles.isDemo,
+      bio: profiles.bio,
+      genderDetails: profiles.genderDetails,
     })
     .from(profiles)
     .where(eq(profiles.userId, userId));
@@ -191,6 +194,7 @@ async function snapshotProfile(tx: Tx, userId: string): Promise<ReportedProfile 
   ]);
   return {
     ...p,
+    genderDetails: genderDetailLabels(p.genderDetails),
     interests: labels.map((l) => l.label),
     photoIds: photoRows.map((r) => r.id),
   };

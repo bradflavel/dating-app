@@ -31,8 +31,10 @@ import {
 import {
   BODY_TYPE_VALUES,
   DRINKING_VALUES,
+  GENDER_DETAIL_VALUES,
   GENDER_VALUES,
   KIDS_VALUES,
+  MAX_BIO,
   POLITICS_VALUES,
   RELIGION_VALUES,
   SMOKING_VALUES,
@@ -40,6 +42,7 @@ import {
 import { users } from "./auth";
 
 export const genderEnum = pgEnum("gender", GENDER_VALUES);
+export const genderDetailEnum = pgEnum("gender_detail", GENDER_DETAIL_VALUES);
 export const drinkingEnum = pgEnum("drinking", DRINKING_VALUES);
 export const smokingEnum = pgEnum("smoking", SMOKING_VALUES);
 export const kidsEnum = pgEnum("kids", KIDS_VALUES);
@@ -66,8 +69,17 @@ export const profiles = pgTable(
     // Step 1: about you
     firstName: text().notNull(),
     birthdate: date({ mode: "string" }).notNull(),
+    /** When a finished profile last corrected its birthday: allowed once, in the first week. */
+    birthdateChangedAt: timestamp({ withTimezone: true }),
     gender: genderEnum().notNull(),
+    /** Optional words about your gender, shown on your profile, never matched (ADR 0038). */
+    genderDetails: genderDetailEnum()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     interestedIn: genderEnum().array().notNull(),
+    /** A short bio, cleaned on save (src/text/clean.ts). Empty means none. */
+    bio: text().notNull().default(""),
     // Step 3: lifestyle & values (all optional)
     personality: smallint(), // 0 = introvert … 100 = extrovert
     drinking: drinkingEnum(),
@@ -127,6 +139,7 @@ export const profiles = pgTable(
       "profiles_travel_both_or_neither",
       sql`(${t.travelCity} is null) = (${t.travelLocation} is null)`,
     ),
+    check("profiles_bio_length", sql`char_length(${t.bio}) <= ${sql.raw(String(MAX_BIO))}`),
     check(
       "profiles_age_filter_range",
       sql`${t.ageMin} >= 18 and ${t.ageMax} <= 100 and ${t.ageMin} <= ${t.ageMax}`,

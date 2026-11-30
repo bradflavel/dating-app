@@ -1,10 +1,13 @@
 "use client";
+import type { ReactNode } from "react";
 
 type Option = { value: string; label: string };
 
 type Common = {
   name: string;
   legend: string;
+  /** Shown after the legend, e.g. an InfoTip. */
+  legendExtra?: ReactNode;
   hint?: string;
   options: readonly Option[];
   error?: string;
@@ -30,7 +33,7 @@ type MultipleProps = Common & {
  * screen-reader behaviour; the chip styling comes from the input's checked state.
  */
 export function ChoiceChips(props: SingleProps | MultipleProps) {
-  const { name, legend, hint, options, error, isHidden } = props;
+  const { name, legend, legendExtra, hint, options, error, isHidden } = props;
   const errorId = error ? `${name}-error` : undefined;
 
   const isChecked = (v: string) => (props.multiple ? props.value.includes(v) : props.value === v);
@@ -50,7 +53,10 @@ export function ChoiceChips(props: SingleProps | MultipleProps) {
 
   return (
     <fieldset className="flex flex-col gap-2" aria-describedby={errorId}>
-      <legend className="text-label-s text-fg-muted mb-2 font-semibold">{legend}</legend>
+      <legend className="text-label-s text-fg-muted mb-2 flex items-center gap-2 font-semibold">
+        {legend}
+        {legendExtra}
+      </legend>
       {hint && <p className="text-body-s text-fg-subtle -mt-1 mb-1">{hint}</p>}
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {

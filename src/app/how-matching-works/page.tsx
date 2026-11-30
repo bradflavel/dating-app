@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronLeftIcon } from "@/components/icons";
+import { BackLink } from "@/components/ui/back-link";
 import { DISTANCE_STEPS_KM, INACTIVE_AFTER_DAYS } from "@/discovery/options";
 import { DAILY_LIKES, LIKE_WINDOW_HOURS } from "@/likes/options";
 
@@ -11,9 +10,7 @@ export default function HowMatchingWorks() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-6 pt-6 pb-12">
       <header className="flex items-center gap-3">
-        <Link href="/discover" aria-label="Back to Discover" className="text-fg -m-2 p-2">
-          <ChevronLeftIcon size={24} />
-        </Link>
+        <BackLink fallback="/" />
         <h1 className="text-heading-l text-fg font-semibold">How matching works</h1>
       </header>
 
@@ -28,7 +25,9 @@ export default function HowMatchingWorks() {
         search is what you&rsquo;re browsing right now, and you can change it as often as you like
         without affecting who sees you. By default a search only shows people whose preferences you
         fit too. You can untick that to look wider, but gender always works both ways: nobody is
-        ever shown to people they aren&rsquo;t open to.
+        ever shown to people they aren&rsquo;t open to. You can be open to any mix of women, men and
+        non-binary people. Anything extra you add about your gender is shown on your profile, and
+        never used for matching.
       </Section>
 
       <Section title="Preferences and dealbreakers">

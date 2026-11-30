@@ -26,6 +26,7 @@ import {
   KIDS_VALUES,
   SMOKING_VALUES,
   type Gender,
+  type GenderDetail,
 } from "@/profile/options";
 import { ageOn } from "@/profile/validation";
 import {
@@ -94,6 +95,27 @@ const NAMES: Record<Gender, string[]> = {
     "Jordan",
   ],
   nonbinary: ["Alex", "Riley", "Sky", "Quinn", "Rowan", "Jesse"],
+};
+
+/** Sample bios, so demo profiles show what a bio looks like. Some are left without one. */
+const BIOS = [
+  "Weekends are for long walks, flat whites and finding the best dumplings in town.",
+  "Nurse by day, terrible but enthusiastic pub quiz player by night.",
+  "Recently moved here and still working out which beach is my beach. Recommendations welcome.",
+  "I make a very good lasagne and a very bad first impression. Give it a second go.",
+  "Into climbing, sci-fi and dogs (mine is called Pickle).\n\nLooking for someone to try new restaurants with.",
+  "Teacher. Gardener. Owner of too many houseplants.",
+  "Happiest on a mountain bike trail or a sunny deck with friends.",
+  "Ask me about the time I got lost in Tokyo for six hours. It was worth it.",
+  "Early riser, coffee snob, occasional runner. Looking for something real.",
+  "Big reader, small talk hater. Tell me what you're reading.",
+];
+
+/** Some demo profiles add a gender detail, so the profile line can be seen (ADR 0038). */
+const DETAILS_FOR: Record<Gender, GenderDetail[]> = {
+  woman: ["trans_woman", "transgender"],
+  man: ["trans_man", "transgender"],
+  nonbinary: ["genderqueer", "genderfluid", "agender"],
 };
 
 const pick = <T>(items: readonly T[]): T => items[randomInt(items.length)];
@@ -239,6 +261,8 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
         ? pick(BODY_TYPE_VALUES.filter((v) => v !== "prefer_not_to_say"))
         : null,
       heightCm: between(152, 195),
+      bio: chance(0.75) ? pick(BIOS) : "",
+      genderDetails: chance(0.1) ? [pick(DETAILS_FOR[gender])] : [],
       location: sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)`,
       locationUpdatedAt: sql`now()`,
       lifestyleCompletedAt: sql`now()`,

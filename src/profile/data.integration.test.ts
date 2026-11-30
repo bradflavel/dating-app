@@ -7,6 +7,8 @@ import { consents, interests, photos, profileInterests, profiles, users } from "
 import { resetServerEnvForTests } from "@/env";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
 import {
+  BirthdateLockedError,
+  birthdayChange,
   coarsen,
   getProfile,
   hasValuesConsent,
@@ -20,7 +22,7 @@ import {
   storedPosition,
   UnknownInterestError,
 } from "./data";
-import type { LifestyleInput } from "./validation";
+import type { AboutInput, LifestyleInput } from "./validation";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 
@@ -69,7 +71,7 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
       firstName: "Alex",
       birthdate: "1996-06-12",
       gender: "man",
-      showMe: "women",
+      openTo: ["woman"],
     });
   }
 
@@ -114,9 +116,88 @@ describe.skipIf(!adminUrl)("profile data (real Postgres)", () => {
       firstName: "Alex",
       birthdate: "1996-06-12",
       gender: "man",
-      showMe: "everyone",
+      openTo: ["woman", "man", "nonbinary"],
     });
     expect((await getProfile(userId))?.interestedIn).toEqual(["woman", "man", "nonbinary"]);
+  });
+
+  describe("birthdays", () => {
+    const about = (birthdate: string): AboutInput => ({
+      firstName: "Alex",
+      birthdate,
+      gender: "man",
+      openTo: ["woman"],
+    });
+    const finishedDaysAgo = (userId: string, days: number) =>
+      getDb()
+        .update(profiles)
+        .set({ onboardingCompletedAt: sql`now() - make_interval(days => ${days})` })
+        .where(eq(profiles.userId, userId));
+
+    it("can be changed freely while signing up", async () => {
+      const userId = await newUser();
+      await startProfile(userId);
+      await saveAbout(userId, about("1995-01-01"));
+      await saveAbout(userId, about("1994-01-01"));
+      expect((await getProfile(userId))?.birthdate).toBe("1994-01-01");
+    });
+
+    it("can be corrected once in the first week, then never again", async () => {
+      const userId = await newUser();
+      await startProfile(userId);
+      await finishedDaysAgo(userId, 2);
+      await saveAbout(userId, about("1996-06-21"));
+      expect((await getProfile(userId))?.birthdate).toBe("1996-06-21");
+      await expect(saveAbout(userId, about("1990-01-01"))).rejects.toBeInstanceOf(
+        BirthdateLockedError,
+      );
+      // Other edits still work while the birthday stays the same.
+      await saveAbout(userId, { ...about("1996-06-21"), firstName: "Al" });
+      expect((await getProfile(userId))?.firstName).toBe("Al");
+    });
+
+    it("is locked after the first week", async () => {
+      const userId = await newUser();
+      await startProfile(userId);
+      await finishedDaysAgo(userId, 8);
+      await expect(saveAbout(userId, about("1990-01-01"))).rejects.toBeInstanceOf(
+        BirthdateLockedError,
+      );
+      expect((await getProfile(userId))?.birthdate).toBe("1996-06-12");
+    });
+
+    it("says until when it can still be corrected", () => {
+      const joined = new Date("2026-11-20T00:00:00Z");
+      const p = { onboardingCompletedAt: joined, birthdateChangedAt: null };
+      expect(birthdayChange(p, new Date("2026-11-22T00:00:00Z"))).toEqual({
+        allowed: true,
+        until: new Date("2026-11-27T00:00:00Z"),
+      });
+      expect(birthdayChange(p, new Date("2026-11-28T00:00:00Z")).allowed).toBe(false);
+      expect(birthdayChange({ ...p, birthdateChangedAt: joined }).allowed).toBe(false);
+    });
+  });
+
+  it("saves a bio, keeps it when left out, and the database caps its length", async () => {
+    const userId = await newUser();
+    await startProfile(userId);
+    const about: AboutInput = {
+      firstName: "Alex",
+      birthdate: "1995-01-01",
+      gender: "man",
+      openTo: ["woman"],
+    };
+    await saveAbout(userId, { ...about, bio: "Walks and dumplings." });
+    await saveAbout(userId, about);
+    expect((await getProfile(userId))?.bio).toBe("Walks and dumplings.");
+    await saveAbout(userId, { ...about, bio: "" });
+    expect((await getProfile(userId))?.bio).toBe("");
+    await expect(
+      getDb()
+        .update(profiles)
+        .set({ bio: "a".repeat(501) })
+        .where(eq(profiles.userId, userId)),
+    ).rejects.toThrow();
   });
 
   it("replaces interests rather than appending, and rejects unknown ones", async () => {
