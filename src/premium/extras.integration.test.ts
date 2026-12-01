@@ -172,6 +172,33 @@ describe.skipIf(!adminUrl)("undo a pass and travel mode (real Postgres)", () => 
     expect(await isVisibleTo(alex, sydneySider.id)).toBe(false);
   });
 
+  it("keeps a searched place's name only once it checks out", async () => {
+    const alex = await person("man", "Alex");
+    await givePremium(alex.id);
+    // Reverse lookups (by point) find only a village; searching by name finds the town.
+    setPlaceLookupForTests(async (path) => ({
+      features: path.includes(",")
+        ? [{ text: "Lemon", place_name: "Lemon", place_type: ["place"], center: [125.2, 10.4] }]
+        : path === "Hinunangan"
+          ? [
+              {
+                text: "Hinunangan",
+                place_name: "Hinunangan, Philippines",
+                place_type: ["municipality"],
+                center: [125.198, 10.395],
+              },
+            ]
+          : [],
+    }));
+    const pin = { lat: 10.395, lng: 125.198 };
+    expect((await startTravel(alex.id, pin, "Hinunangan")).label).toBe("Hinunangan");
+    expect((await startTravel(alex.id, pin, "Not a real place")).label).toBe("Lemon");
+    expect((await startTravel(alex.id, { lat: -27.45, lng: 153 }, "Hinunangan")).label).toBe(
+      "Lemon",
+    );
+    setPlaceLookupForTests(undefined);
+  });
+
   it("names a point it can't place as a spot on the map", async () => {
     const alex = await person("man", "Alex");
     await givePremium(alex.id);

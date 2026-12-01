@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { hasPremium } from "./data";
-import { placeName, snapToGrid } from "./places";
+import { confirmedName, placeName, snapToGrid } from "./places";
 
 /**
  * Travel mode (Premium, ADR 0029, ADR 0039): search, and be found, somewhere else before
@@ -26,6 +26,8 @@ export type TravelPlace = { label: string; lat: number; lng: number };
 export async function startTravel(
   userId: string,
   pin: { lat: number; lng: number },
+  /** The name of a place chosen from search; only used if it checks out near the pin. */
+  chosenName?: string,
 ): Promise<TravelPlace> {
   if (
     !Number.isFinite(pin.lat) ||
@@ -37,7 +39,10 @@ export async function startTravel(
   }
   if (!(await hasPremium(userId))) throw new TravelError("Travel mode comes with Premium.");
   const point = snapToGrid(pin.lat, pin.lng);
-  const label = (await placeName(point.lat, point.lng)) ?? UNNAMED_PLACE;
+  const label =
+    (chosenName ? await confirmedName(chosenName, point) : null) ??
+    (await placeName(point.lat, point.lng)) ??
+    UNNAMED_PLACE;
   await getDb()
     .update(profiles)
     .set({

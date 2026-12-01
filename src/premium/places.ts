@@ -100,16 +100,17 @@ export async function searchPlaces(query: string): Promise<Place[]> {
 }
 
 /**
- * Which name to show for a point, best first: the town or city people know it by, before
- * the village, suburb or barangay inside it (which can be unfamiliar, like "Lemon" for a
- * pin in Hinunangan), then wider areas.
+ * Which name to show for a dropped pin, best first. MapTiler's "place" is the town or city
+ * people know ("Brisbane"), where "municipality" can be a suburb ("Red Hill"). Somewhere a
+ * town isn't listed at all, the nearest village is the best there is ("Lemon" for a pin in
+ * Hinunangan), which is why a place chosen from search keeps its own name (confirmedName).
  */
 const NAMING_ORDER = [
+  "place",
+  "locality",
   "municipality",
   "joint_municipality",
   "municipal_district",
-  "locality",
-  "place",
   "neighbourhood",
   "county",
   "subregion",
@@ -127,16 +128,42 @@ export async function placeName(lat: number, lng: number): Promise<string | null
   }
   const parsed = response.safeParse(raw);
   if (!parsed.success) return null;
-  // TEMPORARY, previews only: how MapTiler files places, to choose the naming order. Removed
-  // before merging, since the app otherwise never logs locations.
-  if (process.env.VERCEL_ENV === "preview") {
-    console.info(
-      "Travel naming (preview only)",
-      JSON.stringify(parsed.data.features.map((f) => [f.place_type.join("/"), f.text])),
-    );
-  }
   const rank = (f: Feature) =>
     Math.min(...f.place_type.map((t) => NAMING_ORDER.indexOf(t)).filter((i) => i >= 0));
   const best = parsed.data.features.filter(isPlace).sort((a, b) => rank(a) - rank(b))[0];
   return best ? clean(best.text, 60) || null : null;
+}
+
+/** Kilometres between two points, near enough for checking a place is nearby. */
+function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 12_742 * Math.asin(Math.sqrt(h));
+}
+
+/** How far a searched place can be from the snapped pin and still lend it its name. */
+const CONFIRM_WITHIN_KM = 8;
+
+/**
+ * The name of a place someone chose from search, if it checks out: searching for it again
+ * here finds a place of exactly that name near the pin. The browser's word is never taken
+ * on its own, so nobody can put made-up text on their card.
+ */
+export async function confirmedName(
+  name: string,
+  near: { lat: number; lng: number },
+): Promise<string | null> {
+  const wanted = clean(name, 60);
+  if (wanted.length < 2) return null;
+  try {
+    const found = await searchPlaces(wanted);
+    const match = found.find((p) => p.label === wanted && kmBetween(p, near) <= CONFIRM_WITHIN_KM);
+    return match?.label ?? null;
+  } catch {
+    return null;
+  }
 }

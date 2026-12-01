@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PlaceSearchError, placeName, searchPlaces, setPlaceLookupForTests } from "./places";
+import {
+  confirmedName,
+  PlaceSearchError,
+  placeName,
+  searchPlaces,
+  setPlaceLookupForTests,
+} from "./places";
 import { snapToGrid } from "./travel-grid";
 
 afterEach(() => {
@@ -87,31 +93,40 @@ describe("searchPlaces", () => {
 });
 
 describe("placeName", () => {
-  it("picks the town people know, not the village inside it or the wider region", async () => {
-    setPlaceLookupForTests(async () => ({
-      features: [
-        { text: "Lemon", place_name: "Lemon", place_type: ["locality"], center: [0, 0] },
-        { text: "Philippines", place_name: "Philippines", place_type: ["country"], center: [0, 0] },
-        { text: "Leyte", place_name: "Leyte", place_type: ["region"], center: [0, 0] },
-        {
-          text: "Hinunangan",
-          place_name: "Hinunangan",
-          place_type: ["municipality"],
-          center: [0, 0],
-        },
-      ],
-    }));
-    expect(await placeName(10.4, 125.2)).toBe("Hinunangan");
+  // Both answers below are what MapTiler returned for pins on the preview.
+  const f = (type: string, text: string) => ({
+    text,
+    place_name: text,
+    place_type: [type],
+    center: [0, 0],
   });
 
-  it("uses a smaller place when there's no town", async () => {
+  it("names a pin after the town or city, not the suburb", async () => {
     setPlaceLookupForTests(async () => ({
       features: [
-        { text: "Queensland", place_name: "Queensland", place_type: ["region"], center: [0, 0] },
-        { text: "Mount Isa", place_name: "Mount Isa", place_type: ["locality"], center: [0, 0] },
+        f("address", "Waterworks Road"),
+        f("postal_code", "4059"),
+        f("municipality", "Red Hill"),
+        f("place", "Brisbane"),
+        f("county", "City of Brisbane"),
+        f("region", "Queensland"),
+        f("country", "Australia"),
       ],
     }));
-    expect(await placeName(-20.7, 139.5)).toBe("Mount Isa");
+    expect(await placeName(-27.45, 152.99)).toBe("Brisbane");
+  });
+
+  it("uses the nearest village where no town is listed", async () => {
+    setPlaceLookupForTests(async () => ({
+      features: [
+        f("address", "Manalili Street"),
+        f("place", "Lemon"),
+        f("county", "Southern Leyte"),
+        f("region", "Eastern Visayas"),
+        f("country", "Philippines"),
+      ],
+    }));
+    expect(await placeName(10.4, 125.2)).toBe("Lemon");
   });
 
   it("gives null when there's nowhere to name, or the lookup fails", async () => {
@@ -121,5 +136,30 @@ describe("placeName", () => {
       throw new Error("down");
     });
     expect(await placeName(0, -150)).toBeNull();
+  });
+});
+
+describe("confirmedName", () => {
+  const hinunangan = {
+    features: [
+      {
+        text: "Hinunangan",
+        place_name: "Hinunangan, Southern Leyte, Philippines",
+        place_type: ["municipality"],
+        center: [125.198, 10.395],
+      },
+    ],
+  };
+
+  it("keeps a searched place's name when it's really near the pin", async () => {
+    setPlaceLookupForTests(async () => hinunangan);
+    expect(await confirmedName("Hinunangan", { lat: 10.4, lng: 125.2 })).toBe("Hinunangan");
+  });
+
+  it("refuses a name that isn't near the pin, or doesn't exist", async () => {
+    setPlaceLookupForTests(async () => hinunangan);
+    expect(await confirmedName("Hinunangan", { lat: -27.45, lng: 153 })).toBeNull();
+    setPlaceLookupForTests(async () => ({ features: [] }));
+    expect(await confirmedName("Free money, message me", { lat: 10.4, lng: 125.2 })).toBeNull();
   });
 });
