@@ -14,7 +14,16 @@ import { MatchDialog } from "./match-dialog";
  * opens the "It's a match" pop-up over the current page; anything else updates the page
  * in place.
  */
-export function useLikeActions({ userId, afterPass }: { userId: string; afterPass?: string }) {
+export function useLikeActions({
+  userId,
+  afterPass,
+  afterLike,
+}: {
+  userId: string;
+  afterPass?: string;
+  /** Where to go after liking; after a match, once the pop-up is closed. */
+  afterLike?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +45,10 @@ export function useLikeActions({ userId, afterPass }: { userId: string; afterPas
     doLike: () =>
       run(
         () => like(userId),
-        (r) => r.matched && setMatched(true),
+        (r) => {
+          if (r.matched) setMatched(true);
+          else if (afterLike) router.push(afterLike);
+        },
       ),
     doPass: () =>
       run(
@@ -45,7 +57,8 @@ export function useLikeActions({ userId, afterPass }: { userId: string; afterPas
       ),
     closeMatch: () => {
       setMatched(false);
-      router.refresh();
+      if (afterLike) router.push(afterLike);
+      else router.refresh();
     },
   };
 }
@@ -57,6 +70,7 @@ export function LikeButtons({
   size = "card",
   likesLeft,
   afterPass,
+  afterLike,
 }: {
   userId: string;
   name: string;
@@ -66,10 +80,12 @@ export function LikeButtons({
   likesLeft: number | null;
   /** Where to go after passing (profile pages go back to Discover). */
   afterPass?: string;
+  afterLike?: string;
 }) {
   const { pending, error, matched, doLike, doPass, closeMatch } = useLikeActions({
     userId,
     afterPass,
+    afterLike,
   });
 
   const big = size === "large";

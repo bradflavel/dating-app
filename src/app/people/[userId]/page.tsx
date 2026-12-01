@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { CheckIcon, ChevronLeftIcon, MessageIcon, SparklesIcon } from "@/components/icons";
+import { SwipeableProfile } from "@/components/discover/swipeable-profile";
 import { LikeButtons } from "@/components/likes/like-buttons";
 import { UndoPassButton } from "@/components/likes/undo-button";
 import { SafetyMenu } from "@/components/safety/safety-menu";
@@ -17,18 +18,24 @@ export const metadata: Metadata = { title: "Profile" };
 /** Profile views per person per hour (ADR 0020). */
 const PROFILE_VIEWS_PER_HOUR = 300;
 
-export default function PersonPage({ params }: PageProps<"/people/[userId]">) {
+export default function PersonPage({ params, searchParams }: PageProps<"/people/[userId]">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-10">
       <Suspense fallback={<p className="text-body-m text-fg-muted p-6">Loading…</p>}>
-        <Person params={params} />
+        <Person params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Person({ params }: { params: PageProps<"/people/[userId]">["params"] }) {
-  const { userId } = await params;
+async function Person({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/people/[userId]">["params"];
+  searchParams: PageProps<"/people/[userId]">["searchParams"];
+}) {
+  const [{ userId }, { from }] = await Promise.all([params, searchParams]);
   const user = await requireUser();
   const limit = await consumeRateLimit(`profile:${user.id}`, PROFILE_VIEWS_PER_HOUR, 3600);
   if (!limit.allowed) {
@@ -63,11 +70,19 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
       : !person.matched && !person.likedYou && `Outside ${person.firstName}'s preferences`,
   ].filter((r): r is string => Boolean(r));
 
-  return (
+  // Opened from Swipe, someone you haven't decided on yet can be swiped here too.
+  const fromSwipe = from === "swipe";
+  const canSwipe =
+    fromSwipe && !isSelf && !person.matched && !person.passed && !person.liked && person.decidable;
+  const afterDecision = fromSwipe ? "/discover" : undefined;
+
+  const page = (
     <>
       <div className="relative">
         <ul
           aria-label={`${person.firstName}'s photos`}
+          // Several photos scroll sideways, so a sideways drag there isn't a swipe.
+          data-no-swipe={person.photoIds.length > 1 ? "" : undefined}
           className="flex snap-x snap-mandatory overflow-x-auto"
         >
           {person.photoIds.map((id, i) => (
@@ -185,10 +200,24 @@ async function Person({ params }: { params: PageProps<"/people/[userId]">["param
             size="large"
             likesLeft={allowance.remaining}
             afterPass="/discover"
+            afterLike={afterDecision}
           />
         )}
       </div>
     </>
+  );
+
+  return canSwipe ? (
+    <SwipeableProfile
+      userId={person.userId}
+      name={person.firstName}
+      photoId={person.photoIds[0] ?? null}
+      canLike={allowance.remaining === null || allowance.remaining > 0}
+    >
+      {page}
+    </SwipeableProfile>
+  ) : (
+    page
   );
 }
 

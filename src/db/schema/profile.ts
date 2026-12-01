@@ -125,6 +125,12 @@ export const profiles = pgTable(
     lastActiveAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     /** Fake profiles for testing. Only listed testers ever see them (ADR 0020). */
     isDemo: boolean().notNull().default(false),
+    /**
+     * The tester who made this demo profile. Each tester has their own limit, and removes
+     * only their own. Null for demo profiles made before this was recorded, or whose tester
+     * has since deleted their account.
+     */
+    demoOwnerId: text().references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [

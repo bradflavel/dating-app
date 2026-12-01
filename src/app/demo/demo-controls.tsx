@@ -32,11 +32,11 @@ export function DemoControls({ canCreate, canRemove }: { canCreate: boolean; can
         type="button"
         disabled={pending || !canRemove}
         onClick={() => {
-          if (window.confirm("Remove every demo profile?")) run(removeDemo);
+          if (window.confirm("Remove the demo profiles you made?")) run(removeDemo);
         }}
         className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
       >
-        Remove all demo profiles
+        Remove my demo profiles
       </button>
       <button
         type="button"

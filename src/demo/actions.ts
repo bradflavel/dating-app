@@ -40,8 +40,8 @@ export async function createDemo(): Promise<DemoResult> {
 
 export async function removeDemo(): Promise<DemoResult> {
   try {
-    await requireTester();
-    const removed = await removeDemoProfiles();
+    const user = await requireTester();
+    const removed = await removeDemoProfiles(user.id);
     refresh();
     return { message: `Removed ${removed} demo profiles.` };
   } catch (error) {

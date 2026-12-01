@@ -11,6 +11,7 @@ import { memoryStorage, setPhotoStorageForTests } from "@/photos/storage";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
 import {
   countDemoProfiles,
+  countRemovableDemoProfiles,
   createDemoProfiles,
   demoMatchesWaiting,
   DemoSeedError,
@@ -144,8 +145,35 @@ describe.skipIf(!adminUrl)("demo profiles (real Postgres)", () => {
     await removeDemoProfiles();
   }, 60_000);
 
-  it("caps how many demo profiles can exist", async () => {
+  it("caps how many demo profiles each tester can have", async () => {
     const tester = await realPerson();
     await expect(createDemoProfiles(tester.id, 91)).rejects.toThrow(/at most/);
   });
+
+  it("gives each tester their own demo profiles, and removes only theirs", async () => {
+    const first = await realPerson();
+    const second = await realPerson();
+    await createDemoProfiles(first.id, 3);
+    await createDemoProfiles(second.id, 2);
+    // One made before owners were recorded: any tester may remove it, nobody counts it.
+    const [legacy] = await getDb()
+      .select({ id: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.demoOwnerId, second.id))
+      .limit(1);
+    await getDb().update(profiles).set({ demoOwnerId: null }).where(eq(profiles.userId, legacy.id));
+
+    expect(await countDemoProfiles(first.id)).toBe(3);
+    expect(await countDemoProfiles(second.id)).toBe(1);
+    expect(await countRemovableDemoProfiles(first.id)).toBe(4);
+
+    expect(await removeDemoProfiles(first.id)).toBe(4);
+    expect(await countDemoProfiles(second.id)).toBe(1);
+    expect(await countDemoProfiles()).toBe(1);
+
+    // A tester who deletes their account leaves their demo profiles unowned.
+    await getDb().delete(users).where(eq(users.id, second.id));
+    expect(await countRemovableDemoProfiles(first.id)).toBe(1);
+    await removeDemoProfiles();
+  }, 60_000);
 });

@@ -11,6 +11,7 @@ import {
   MAX_CROWD,
   MAX_DEMO_PROFILES,
   countDemoProfiles,
+  countRemovableDemoProfiles,
   crowdAllowed,
   crowdSize,
   demoMatchesWaiting,
@@ -39,8 +40,9 @@ export default function DemoPage() {
 async function Demo() {
   const user = await requireUser();
   if (!isDemoTester(user.email)) notFound();
-  const [count, waiting, crowd] = await Promise.all([
-    countDemoProfiles(),
+  const [count, removable, waiting, crowd] = await Promise.all([
+    countDemoProfiles(user.id),
+    countRemovableDemoProfiles(user.id),
     demoMatchesWaiting({ id: user.id, email: user.email }),
     crowdAllowed() ? crowdSize() : Promise.resolve(0),
   ]);
@@ -53,14 +55,16 @@ async function Demo() {
           in, and their photos are generated colour gradients.
         </p>
         <p>
-          Each batch places {DEMO_BATCH} people within about 45 km of your location. Most fit your
-          search and you fit their preferences. About one in five deliberately doesn&rsquo;t, so
-          they stay hidden unless you untick &ldquo;Only show people whose preferences I fit&rdquo;.
-          About a third have already liked you, so liking them back makes a match.
+          Each tester can make up to {MAX_DEMO_PROFILES} of their own, {DEMO_BATCH} at a time,
+          within about 45 km of where they are. Testers see each other&rsquo;s too, when they fit.
+          Most fit your search and you fit their preferences. About one in five deliberately
+          doesn&rsquo;t, so they stay hidden unless you untick &ldquo;Only show people whose
+          preferences I fit&rdquo;. About a third have already liked you, so liking them back makes
+          a match.
         </p>
       </div>
       <p className="text-body-m text-fg font-semibold">
-        {count} of at most {MAX_DEMO_PROFILES} demo profiles exist.
+        You&rsquo;ve made {count} of at most {MAX_DEMO_PROFILES} demo profiles.
       </p>
       <p className="text-body-s text-fg-muted bg-subtle rounded-xl p-4">
         {waiting.undecided} demo people are still waiting for your decision in Swipe, and{" "}
@@ -68,7 +72,7 @@ async function Demo() {
         so liking them makes a match. People you&rsquo;ve already liked, passed or matched with
         don&rsquo;t count.
       </p>
-      <DemoControls canCreate={count + DEMO_BATCH <= MAX_DEMO_PROFILES} canRemove={count > 0} />
+      <DemoControls canCreate={count + DEMO_BATCH <= MAX_DEMO_PROFILES} canRemove={removable > 0} />
       <section className="border-border flex flex-col gap-3 border-t pt-6">
         <h2 className="text-heading-s text-fg font-semibold">Crowd</h2>
         {crowdAllowed() ? (

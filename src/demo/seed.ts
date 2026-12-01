@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
-import { and, eq, inArray, like, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, or, sql, type AnyColumn } from "drizzle-orm";
 import { hasPremium } from "@/premium/data";
 import { getDb } from "@/db/client";
 import {
@@ -50,6 +50,7 @@ import {
 export const DEMO_BATCH = 30;
 /** Share of demo people who have already liked the tester (so matches can be tried). */
 export const DEMO_LIKES_TESTER = 0.35;
+/** Per tester, so each tester can have a full set around their own location. */
 export const MAX_DEMO_PROFILES = 90;
 const ID_PREFIX = "demo_";
 
@@ -178,12 +179,17 @@ async function testerProfile(userId: string): Promise<Tester | null> {
   return { ...rest, location: travelling && travelLocation ? travelLocation : row.location };
 }
 
-/** Hand-made demo profiles only; the load-test crowd is counted separately. */
-export async function countDemoProfiles(): Promise<number> {
+const handMade = and(eq(profiles.isDemo, true), like(profiles.userId, `${ID_PREFIX}%`));
+
+/**
+ * Hand-made demo profiles (the load-test crowd is counted separately): those `testerId`
+ * made, or all of them.
+ */
+export async function countDemoProfiles(testerId?: string): Promise<number> {
   const [row] = await getDb()
     .select({ n: sql<number>`count(*)::int` })
     .from(profiles)
-    .where(and(eq(profiles.isDemo, true), like(profiles.userId, `${ID_PREFIX}%`)));
+    .where(testerId ? and(handMade, eq(profiles.demoOwnerId, testerId)) : handMade);
   return row.n;
 }
 
@@ -197,8 +203,8 @@ export class DemoSeedError extends Error {}
 export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
   const tester = await testerProfile(testerId);
   if (!tester) throw new DemoSeedError("Finish onboarding (including location) first.");
-  if ((await countDemoProfiles()) + count > MAX_DEMO_PROFILES) {
-    throw new DemoSeedError(`There can be at most ${MAX_DEMO_PROFILES} demo profiles.`);
+  if ((await countDemoProfiles(testerId)) + count > MAX_DEMO_PROFILES) {
+    throw new DemoSeedError(`You can have at most ${MAX_DEMO_PROFILES} demo profiles.`);
   }
 
   const db = getDb();
@@ -273,6 +279,7 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
       lastActiveAt: sql`now() - make_interval(hours => ${between(0, 240)})`,
       createdAt: sql`now() - make_interval(days => ${between(0, 60)})`,
       isDemo: true,
+      demoOwnerId: testerId,
     });
     const shared = shuffled(testerInterests).slice(
       0,
@@ -292,13 +299,28 @@ export async function createDemoProfiles(testerId: string, count = DEMO_BATCH) {
   return created.length;
 }
 
-/** Deletes every demo profile and its stored photos. Real profiles are never touched. */
-export async function removeDemoProfiles(): Promise<number> {
+/** Demo profiles a tester may remove: their own, plus any without a tester. */
+const removableBy = (testerId: string) =>
+  and(handMade, or(eq(profiles.demoOwnerId, testerId), isNull(profiles.demoOwnerId)));
+
+export async function countRemovableDemoProfiles(testerId: string): Promise<number> {
+  const [row] = await getDb()
+    .select({ n: sql<number>`count(*)::int` })
+    .from(profiles)
+    .where(removableBy(testerId));
+  return row.n;
+}
+
+/**
+ * Deletes demo profiles and their stored photos: those `testerId` made plus any without a
+ * tester, or every one. Real profiles are never touched.
+ */
+export async function removeDemoProfiles(testerId?: string): Promise<number> {
   const db = getDb();
   const demo = await db
     .select({ id: profiles.userId })
     .from(profiles)
-    .where(and(eq(profiles.isDemo, true), like(profiles.userId, `${ID_PREFIX}%`)));
+    .where(testerId ? removableBy(testerId) : handMade);
   const ids = demo.map((d) => d.id);
   if (ids.length === 0) return 0;
   const photoRows = await db
