@@ -13,4 +13,4 @@ export function snapToGrid(lat: number, lng: number): { lat: number; lng: number
 }
 
 /** Travel moves per person per day in production (src/profile/location-limit.ts). */
-export const TRAVEL_CHANGES_PER_DAY = 12;
+export const TRAVEL_CHANGES_PER_DAY = 30;
