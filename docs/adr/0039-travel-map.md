@@ -1,6 +1,6 @@
 # 0039. Travel mode with a map and place search
 
-- **Status:** Accepted. Amends [0029](0029-undo-and-travel-mode.md)
+- **Status:** Accepted. Amends [0029](0029-undo-and-travel-mode.md) and [0031](0031-privacy-hardening-after-review.md)
 - **Date:** 2026-12-01
 
 ## Context
@@ -30,9 +30,9 @@ Two risks come with that:
 
 MapTiler with Leaflet, with snapped pins and a daily limit.
 
-- **Choosing a place:** on the Travel page, search for a town or tap the map to drop a pin, then "Travel here". Still Premium only, and stopping never needs Premium.
+- **One Location page:** Profile → Location shows where Discover thinks you are. "Your location" comes from your phone ("Update from my phone"), and below it, for Premium, "Travel somewhere else" has the map: search for a town or tap the map, then "Travel here". Free members see that section with a Premium link. The Discover travel chip and the Premium page link here, and the old Travel page redirects to it. "Home" isn't used as a word any more: it was really your current location, not where you live. Stopping travel never needs Premium.
 - **A grid of about 5 km:** pins snap to the nearest point of a 0.05° grid, and the map shows where the pin will land. The server snaps again, because nothing from the browser is trusted.
-- **A daily limit:** the travel pin can move 12 times a day, separate from the 6 home location changes a day, so trying a few places for a trip doesn't stop someone updating where they live. The limit is an extra layer, not the main protection: rounded, offset home locations, the grid and distances shown in steps already make each move a coarse clue. Previews allow 100 of each, because there the limit only gets in the way of testing.
+- **Daily limits of 30:** your location from your phone can update 30 times a day, and the travel pin can move 30 times a day, separately. That's enough to update every few kilometres on a long drive. ADR 0031's 6 a day was stricter than needed. The limit only slows someone down; what bounds how much anyone can learn is the fixed private offset and ~1 km rounding, which mean even unlimited moves only find a point 400–1,000 m from the real one. On top of that come the 5 km travel grid and distances shown in steps. Previews allow 100 of each, because there the limit only gets in the way of testing.
 - **The place name comes from the server,** so nobody can put their own words on their card as "Visiting …":
   - **A dropped pin** is named after the town or city at the snapped point: MapTiler's "place" ("Brisbane"), before its "municipality", which can be a suburb ("Red Hill"). Where no town is listed, the nearest village is used. On the preview, a pin in Hinunangan came back as "Lemon", one of its barangays. A point with no named place at all is "a spot on the map".
   - **A place chosen from search** keeps its own name ("Hinunangan"), but only after the server searches for that name again and finds it within 8 km of the snapped pin. The browser's word alone is never used.
