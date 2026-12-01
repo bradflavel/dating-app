@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { endTravel, findTravelPlaces, travelTo } from "@/premium/actions";
 import type { Place } from "@/premium/places";
-import { snapToGrid } from "@/premium/travel-grid";
+import { snapToGrid, TRAVEL_CHANGES_PER_DAY } from "@/premium/travel-grid";
 
 type Point = { lat: number; lng: number };
 
@@ -35,6 +35,9 @@ export function TravelMap({
   const map = useRef<LeafletMap | null>(null);
   const marker = useRef<Marker | null>(null);
   const [pin, setPin] = useState<Point | null>(travelling);
+  // The place picked from search, if any. The server only uses its name once it has checked
+  // the place really is near the pin.
+  const [chosen, setChosen] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +116,7 @@ export function TravelMap({
   function choose(place: Place) {
     const point = snapToGrid(place.lat, place.lng);
     setPin(point);
+    setChosen(place.label);
     setPlaces([]);
     setQuery(place.label);
     map.current?.setView([point.lat, point.lng], 10);
@@ -169,7 +173,7 @@ export function TravelMap({
         Tap the map or drag the pin.
         <InfoTip id="travel-grid-tip" label="Why the pin jumps">
           Pins land on a grid about 5 km apart, so nobody can use travel mode to pin down where
-          someone lives. You can move it 6 times a day, shared with changes to your home location.
+          someone lives. You can move it {TRAVEL_CHANGES_PER_DAY} times a day.
         </InfoTip>
       </p>
 
@@ -185,7 +189,7 @@ export function TravelMap({
         onClick={() =>
           pin &&
           startTransition(async () => {
-            const result = await travelTo(pin);
+            const result = await travelTo(pin, chosen ?? undefined);
             setError(result.error ?? null);
           })
         }

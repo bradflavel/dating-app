@@ -11,3 +11,6 @@ export function snapToGrid(lat: number, lng: number): { lat: number; lng: number
   const wrapped = ((((lng + 180) % 360) + 360) % 360) - 180;
   return { lat: snap(Math.max(-85, Math.min(85, lat))), lng: snap(wrapped) };
 }
+
+/** Travel moves per person per day in production (src/profile/location-limit.ts). */
+export const TRAVEL_CHANGES_PER_DAY = 12;

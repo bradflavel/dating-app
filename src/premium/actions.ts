@@ -101,19 +101,26 @@ const pinSchema = z.object({
 
 export type TravelResult = { error?: string; label?: string };
 
-/** Travel to where the pin is (ADR 0039). Shares the daily budget for moving home. */
-export async function travelTo(pin: { lat: number; lng: number }): Promise<TravelResult> {
+/**
+ * Travel to where the pin is (ADR 0039), with its own daily limit. `chosenName` is the
+ * place picked from search, which the server checks before using.
+ */
+export async function travelTo(
+  pin: { lat: number; lng: number },
+  chosenName?: string,
+): Promise<TravelResult> {
   const user = await requireUser();
   const parsed = pinSchema.safeParse(pin);
+  const name = typeof chosenName === "string" ? chosenName.slice(0, 80) : undefined;
   if (!parsed.success) return { error: "Drop the pin somewhere on the map." };
   if (await tooManyChanges(user.id)) return slowDown;
   // Checked before spending the day's location budget; startTravel checks again.
   if (!(await hasPremium(user.id))) return { error: "Travel mode comes with Premium." };
-  if (!(await locationChangeAllowed(user.id))) {
-    return { error: "You've moved a lot today. Try again tomorrow." };
+  if (!(await locationChangeAllowed(user.id, "travel"))) {
+    return { error: "You've moved your travel pin a lot today. Try again tomorrow." };
   }
   try {
-    const place = await startTravel(user.id, parsed.data);
+    const place = await startTravel(user.id, parsed.data, name);
     refresh();
     return { label: place.label };
   } catch (error) {

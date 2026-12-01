@@ -52,7 +52,7 @@ const PROFILE_EDITS_PER_HOUR = 30;
 async function tooMany(userId: string, what: "profile" | "location"): Promise<FormState | null> {
   const allowed =
     what === "location"
-      ? await locationChangeAllowed(userId)
+      ? await locationChangeAllowed(userId, "home")
       : (await consumeRateLimit(`profile:${userId}`, PROFILE_EDITS_PER_HOUR, 3600)).allowed;
   if (allowed) return null;
   return what === "location"
