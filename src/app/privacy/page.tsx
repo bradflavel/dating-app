@@ -41,6 +41,10 @@ export default function Privacy() {
             before it&rsquo;s saved. Others only see a rough distance.
           </li>
           <li>
+            <strong>Where you&rsquo;re travelling,</strong> if you use travel mode (Premium): a
+            point snapped to about 5 km and the name of the place, until you go home.
+          </li>
+          <li>
             <strong>Photos,</strong> re-encoded on upload, which removes hidden data such as GPS
             coordinates.
           </li>
@@ -86,6 +90,11 @@ export default function Privacy() {
           <li>
             <strong>Ably</strong> sends &ldquo;something changed&rdquo; signals so chats update
             live. Message text never goes through it.
+          </li>
+          <li>
+            <strong>MapTiler</strong> draws the travel map and finds places you search for. Searches
+            go through this app&rsquo;s server, so MapTiler doesn&rsquo;t see who made them. Your
+            browser loads the map pictures from MapTiler directly.
           </li>
           <li>
             <strong>Your browser&rsquo;s push service</strong> (Apple, Google or Mozilla) delivers
