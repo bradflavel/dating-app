@@ -94,7 +94,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 ### Denial of service and abuse
 
-- **Postgres-backed rate limits** on searches, profile views, likes and passes (60 a minute), filter changes, messages, reports, blocks, photo uploads and changes, profile edits, location and travel changes (6 a day, shared, [ADR 0039](../adr/0039-travel-map.md)), place searches, payments and the Stripe return, Premium settings, push devices and demo tools ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0022](../adr/0022-likes-passes-and-matches.md), [review](review-2026-11.md)).
+- **Postgres-backed rate limits** on searches, profile views, likes and passes (60 a minute), filter changes, messages, reports, blocks, photo uploads and changes, profile edits, location (6 a day) and travel (12 a day) changes ([ADR 0039](../adr/0039-travel-map.md)), place searches, payments and the Stripe return, Premium settings, push devices and demo tools ([ADR 0020](../adr/0020-discover-mutual-visibility-and-demo-profiles.md), [ADR 0022](../adr/0022-likes-passes-and-matches.md), [review](review-2026-11.md)).
 - **Uploads** are capped at 25 megapixels and processed one size at a time. Each person can have at most 10 push devices.
 - **Daily like limit** and a 20-chat cap ([ADR 0013](../adr/0013-likes-limits-and-monetisation.md), [ADR 0025](../adr/0025-closing-chats-instead-of-ghosting.md)).
 - **Size caps:** on webhook bodies, uploads and every text field.

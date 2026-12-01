@@ -28,12 +28,14 @@ Two risks come with that:
 
 ## Decision
 
-MapTiler with Leaflet, with snapped pins and a shared daily limit.
+MapTiler with Leaflet, with snapped pins and a daily limit.
 
 - **Choosing a place:** on the Travel page, search for a town or tap the map to drop a pin, then "Travel here". Still Premium only, and stopping never needs Premium.
 - **A grid of about 5 km:** pins snap to the nearest point of a 0.05° grid, and the map shows where the pin will land. The server snaps again, because nothing from the browser is trusted.
-- **One daily budget:** moving your travel pin and moving your home location share the existing limit of 6 changes a day. With fixed distance steps, that's far too slow and coarse to pinpoint anyone.
-- **The place name comes from the server:** the browser only sends coordinates. The server looks up the snapped point's town ("Hinunangan"), so nobody can put their own words on their card as "Visiting …". A point that isn't in a named place is "a spot on the map".
+- **A daily limit:** the travel pin can move 12 times a day, separate from the 6 home location changes a day, so trying a few places for a trip doesn't stop someone updating where they live. The limit is an extra layer, not the main protection: rounded, offset home locations, the grid and distances shown in steps already make each move a coarse clue. Previews allow 100 of each, because there the limit only gets in the way of testing.
+- **The place name comes from the server,** so nobody can put their own words on their card as "Visiting …":
+  - **A dropped pin** is named after the town or city at the snapped point: MapTiler's "place" ("Brisbane"), before its "municipality", which can be a suburb ("Red Hill"). Where no town is listed, the nearest village is used. On the preview, a pin in Hinunangan came back as "Lemon", one of its barangays. A point with no named place at all is "a spot on the map".
+  - **A place chosen from search** keeps its own name ("Hinunangan"), but only after the server searches for that name again and finds it within 8 km of the snapped pin. The browser's word alone is never used.
 - **Searches go through the server:** MapTiler sees this server asking, not the person. Searches are rate-limited (60 an hour).
 - **The browser loads map images from MapTiler directly,** so MapTiler sees the person's IP address and which part of the map they're looking at. The security policy allows images from `api.maptiler.com`, and nothing else from there: no scripts, no connections.
 - **One key:** MapTiler's free plan allows one key, so `NEXT_PUBLIC_MAPTILER_KEY` both draws the map and, sent from the server, searches. It's visible in browsers by design. Restricting it to the app's addresses in MapTiler would also block the server's searches, which come from no website, so it's unrestricted. Someone could copy it and use up the free monthly allowance, which would stop the map until the next month but can't cost money (the free plan has no card). On a paid plan, `MAPTILER_SERVER_KEY` can be a separate secret key just for search, and the browser key can then be restricted.
