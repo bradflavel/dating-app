@@ -19,8 +19,12 @@ const nextConfig: NextConfig = {
     },
   },
   async redirects() {
-    // Matches became the Chats tab in Phase 5a.
-    return [{ source: "/matches", destination: "/chats", permanent: false }];
+    return [
+      // Matches became the Chats tab in Phase 5a.
+      { source: "/matches", destination: "/chats", permanent: false },
+      // Travel mode moved onto the Location page (ADR 0039).
+      { source: "/travel", destination: "/location", permanent: false },
+    ];
   },
   async headers() {
     return [

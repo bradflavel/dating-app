@@ -9,7 +9,17 @@ const GEO_ERRORS: Record<number, string> = {
   3: "Finding your location took too long. Please try again.",
 };
 
-export function LocationForm({ editing }: { editing: boolean }) {
+/**
+ * Sets your location from your phone. During sign-up it moves on to the next step; on the
+ * Location page (`settings`) it stays there, without the sign-up explanation.
+ */
+export function LocationForm({
+  editing,
+  settings = false,
+}: {
+  editing: boolean;
+  settings?: boolean;
+}) {
   const { state, pending, onSubmit } = useFormAction<FormState>(submitLocation, {});
   const formRef = useRef<HTMLFormElement>(null);
   const [coords, setCoords] = useState<{ lat: string; lng: string }>({ lat: "", lng: "" });
@@ -45,11 +55,16 @@ export function LocationForm({ editing }: { editing: boolean }) {
   const error = geoError ?? state.errors?.location;
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="flex flex-1 flex-col gap-6">
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      className={settings ? "flex flex-col gap-4" : "flex flex-1 flex-col gap-6"}
+    >
       <input type="hidden" name="latitude" value={coords.lat} />
       <input type="hidden" name="longitude" value={coords.lng} />
+      {settings && <input type="hidden" name="stay" value="1" />}
 
-      <div className="bg-brand-subtle flex flex-col gap-2 rounded-lg p-4">
+      <div className={settings ? "hidden" : "bg-brand-subtle flex flex-col gap-2 rounded-lg p-4"}>
         <p className="text-body-m text-fg font-semibold">Your exact location stays private</p>
         <p className="text-body-s text-fg-muted">
           We round your location to about 1 km before saving it, and other people only ever see an
@@ -92,21 +107,23 @@ export function LocationForm({ editing }: { editing: boolean }) {
         </div>
       )}
 
-      <div className="mt-auto pt-4">
+      <div className={settings ? "" : "mt-auto pt-4"}>
         {/* Locating first, then the form submits itself with the coordinates. */}
         <button
           type="button"
           onClick={locate}
           disabled={locating || pending}
-          className="bg-brand text-on-brand w-full rounded-full px-6 py-3.5 text-base font-semibold transition-opacity disabled:opacity-60"
+          className={`w-full rounded-full px-6 py-3.5 text-base font-semibold transition-opacity disabled:opacity-60 ${settings ? "border-border-strong text-fg bg-surface border" : "bg-brand text-on-brand"}`}
         >
           {locating
             ? "Finding you…"
             : pending
               ? "Saving…"
-              : editing
-                ? "Update my location"
-                : "Use my location"}
+              : settings
+                ? "Update from my phone"
+                : editing
+                  ? "Update my location"
+                  : "Use my location"}
         </button>
       </div>
     </form>

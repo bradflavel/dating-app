@@ -1,4 +1,5 @@
 "use server";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
@@ -139,5 +140,10 @@ export async function submitLocation(_: FormState, fd: FormData): Promise<FormSt
   const slow = await tooMany(user.id, "location");
   if (slow) return slow;
   await saveLocation(user.id, parsed.data);
+  // From the Location page, stay there; during sign-up, go on to the next step.
+  if (fd.get("stay") === "1") {
+    refresh();
+    return {};
+  }
   return goToNextStep(user.id);
 }

@@ -223,7 +223,7 @@ export function TravelMap({
           }
           className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
         >
-          Go home: search where you live
+          Stop travelling
         </button>
       )}
     </div>

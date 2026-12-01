@@ -85,7 +85,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
           {travel.active && travel.place && (
             <Link
-              href="/travel"
+              href="/location"
               className="bg-premium-subtle text-fg-premium flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
             >
               <PlaneIcon size={16} />
@@ -225,7 +225,7 @@ function Empty({ tester, travellingTo }: { tester: boolean; travellingTo: string
         Change filters
       </Link>
       {travellingTo && (
-        <Link href="/travel" className="text-fg-brand text-body-m font-semibold">
+        <Link href="/location" className="text-fg-brand text-body-m font-semibold">
           Change city or go home
         </Link>
       )}

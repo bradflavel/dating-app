@@ -76,11 +76,13 @@ export async function getTravel(
   return { place, active: Boolean(place) && premium };
 }
 
-/** Someone's own rounded home location, to start the travel map there. */
-export async function homeLocation(userId: string): Promise<{ lat: number; lng: number } | null> {
+/** Someone's own rounded location and when it was last set, for their Location page. */
+export async function homeLocation(
+  userId: string,
+): Promise<{ lat: number; lng: number; updatedAt: Date | null } | null> {
   const [row] = await getDb()
-    .select({ point: profiles.location })
+    .select({ point: profiles.location, updatedAt: profiles.locationUpdatedAt })
     .from(profiles)
     .where(eq(profiles.userId, userId));
-  return row?.point ? { lat: row.point.y, lng: row.point.x } : null;
+  return row?.point ? { lat: row.point.y, lng: row.point.x, updatedAt: row.updatedAt } : null;
 }
