@@ -127,6 +127,14 @@ export async function placeName(lat: number, lng: number): Promise<string | null
   }
   const parsed = response.safeParse(raw);
   if (!parsed.success) return null;
+  // TEMPORARY, previews only: how MapTiler files places, to choose the naming order. Removed
+  // before merging, since the app otherwise never logs locations.
+  if (process.env.VERCEL_ENV === "preview") {
+    console.info(
+      "Travel naming (preview only)",
+      JSON.stringify(parsed.data.features.map((f) => [f.place_type.join("/"), f.text])),
+    );
+  }
   const rank = (f: Feature) =>
     Math.min(...f.place_type.map((t) => NAMING_ORDER.indexOf(t)).filter((i) => i >= 0));
   const best = parsed.data.features.filter(isPlace).sort((a, b) => rank(a) - rank(b))[0];
