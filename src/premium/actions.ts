@@ -135,7 +135,9 @@ export type PlaceSearchResult = { error?: string; places?: Place[] };
 export async function findTravelPlaces(query: string): Promise<PlaceSearchResult> {
   const user = await requireUser();
   if (typeof query !== "string" || query.length > 200) return { places: [] };
-  const limit = await consumeRateLimit(`place-search:${user.id}`, 60, 3600);
+  // Lookups, not searches: typing with pauses can send several. Enough for normal typing,
+  // and a brake on anyone scripting it.
+  const limit = await consumeRateLimit(`place-search:${user.id}`, 200, 3600);
   if (!limit.allowed) return { error: "That's a lot of searching. Try again in a while." };
   try {
     return { places: await searchPlaces(query) };

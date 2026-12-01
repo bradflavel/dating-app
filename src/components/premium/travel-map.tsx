@@ -9,6 +9,9 @@ import { snapToGrid, TRAVEL_CHANGES_PER_DAY } from "@/premium/travel-grid";
 
 type Point = { lat: number; lng: number };
 
+/** Letters typed before searching. */
+const MIN_SEARCH = 3;
+
 /** Built into the app at build time. Without it the map has no background, but still works. */
 const MAP_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY;
 
@@ -99,19 +102,27 @@ export function TravelMap({
     });
   }, [pin]);
 
-  // Search as they type, after a short pause.
+  // Search as they type, once they pause. Each lookup counts towards a limit and MapTiler's
+  // monthly allowance, so answers are remembered, and a name just picked isn't looked up again.
+  const answers = useRef(new Map<string, Place[]>());
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) return;
+    if (q.length < MIN_SEARCH || q === chosen) return;
+    const known = answers.current.get(q.toLowerCase());
+    if (known) {
+      setPlaces(known);
+      return;
+    }
     const timer = setTimeout(() => {
       startSearch(async () => {
         const result = await findTravelPlaces(q);
         setError(result.error ?? null);
+        if (result.places) answers.current.set(q.toLowerCase(), result.places);
         setPlaces(result.places ?? []);
       });
-    }, 400);
+    }, 600);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, chosen]);
 
   function choose(place: Place) {
     const point = snapToGrid(place.lat, place.lng);
@@ -138,7 +149,7 @@ export function TravelMap({
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            if (e.target.value.trim().length < 2) setPlaces([]);
+            if (e.target.value.trim().length < MIN_SEARCH) setPlaces([]);
           }}
           className="bg-surface text-fg text-body-m border-border focus:border-border-brand w-full rounded-full border px-5 py-3 outline-none"
         />
