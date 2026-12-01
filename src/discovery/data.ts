@@ -35,7 +35,6 @@ import {
   type DistanceKm,
   type Sort,
 } from "./options";
-import { travelCity } from "@/premium/cities";
 import { premiumActive } from "@/premium/sql";
 import { blockedBetween, suspended } from "@/safety/sql";
 import { isDemoTester } from "./testers";
@@ -230,11 +229,9 @@ export type DiscoverPerson = {
   likedYou: boolean;
 };
 
-/** The travel city's key while someone is travelling, otherwise null. */
+/** The travel place's name while someone is travelling (ADR 0039), otherwise null. */
 const visitingKey = (p: typeof v | typeof c) =>
   sql<string | null>`case when ${travelling(p)} then ${p.travelCity} end`;
-
-const cityLabel = (key: string | null) => (key ? (travelCity(key)?.label ?? null) : null);
 
 /** When this person liked the viewer, if they have. */
 const likedViewerAt = sql<Date | null>`(
@@ -373,7 +370,7 @@ export async function listDiscover(
       sharedInterests: shared.get(r.userId) ?? [],
       isDemo: r.isDemo,
       relation: r.relation,
-      visiting: cityLabel(r.visiting),
+      visiting: r.visiting,
       fitsTheirPreferences: r.fitsTheirPreferences,
       likedYou: r.likedYou,
     })),
@@ -508,7 +505,7 @@ export async function getVisibleProfile(viewer: Viewer, userId: string) {
     /** Only what they chose to add; never used for matching (ADR 0038). */
     genderDetails: genderDetailLabels(p.genderDetails),
     distance: distanceLabel(row.meters),
-    visiting: cityLabel(row.visiting),
+    visiting: row.visiting,
     viewerSearchKm: row.viewerSearchKm as DistanceKm,
     /** Whether the viewer fits this person's preferences (gender, age and distance). */
     fitsTheirPreferences: row.fitsThem,

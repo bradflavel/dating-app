@@ -18,7 +18,8 @@ import {
 import type { Gender } from "@/profile/options";
 import { blockPerson } from "@/safety/data";
 import { createTestDatabase, type TestDatabase } from "@/test/database";
-import { getTravel, startTravel, stopTravel, TravelError } from "./travel";
+import { setPlaceLookupForTests } from "./places";
+import { getTravel, startTravel, stopTravel, TravelError, UNNAMED_PLACE } from "./travel";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 const DUNEDIN = { lng: 170.5028, lat: -45.8788 };
@@ -128,15 +129,32 @@ describe.skipIf(!adminUrl)("undo a pass and travel mode (real Postgres)", () => 
     expect(swipe.people.map((p) => p.userId)).toContain(zoe.id);
   });
 
-  it("travel mode moves you to another city both ways, marked as visiting", async () => {
+  it("travel mode moves you to another place both ways, marked as visiting", async () => {
     const alex = await person("man", "Alex");
     const sydneySider = await person("woman", "Maya", SYDNEY);
     expect(await isVisibleTo(alex, sydneySider.id)).toBe(false);
+    const asked: string[] = [];
+    setPlaceLookupForTests(async (path) => {
+      asked.push(path);
+      return {
+        features: [
+          { text: "New South Wales", place_name: "NSW", place_type: ["region"], center: [0, 0] },
+          { text: "Sydney", place_name: "Sydney, NSW", place_type: ["locality"], center: [0, 0] },
+        ],
+      };
+    });
 
-    await expect(startTravel(alex.id, "sydney")).rejects.toBeInstanceOf(TravelError);
+    await expect(startTravel(alex.id, SYDNEY)).rejects.toBeInstanceOf(TravelError);
     await givePremium(alex.id);
-    await expect(startTravel(alex.id, "atlantis")).rejects.toBeInstanceOf(TravelError);
-    await startTravel(alex.id, "sydney");
+    await expect(startTravel(alex.id, { lat: 120, lng: 0 })).rejects.toBeInstanceOf(TravelError);
+    // The pin snaps to the ~5 km grid, and the name comes from looking up the snapped point.
+    expect(await startTravel(alex.id, SYDNEY)).toEqual({
+      label: "Sydney",
+      lat: -33.85,
+      lng: 151.2,
+    });
+    expect(asked).toEqual(["151.2,-33.85"]);
+    setPlaceLookupForTests(undefined);
 
     expect(await isVisibleTo(alex, sydneySider.id)).toBe(true);
     expect(await isVisibleTo(sydneySider, alex.id)).toBe(true);
@@ -145,24 +163,39 @@ describe.skipIf(!adminUrl)("undo a pass and travel mode (real Postgres)", () => 
     // Their own city's people aren't marked.
     const fromAlex = await listDiscover(alex, { sort: "nearest", pages: 1 });
     expect(fromAlex.people.find((p) => p.userId === sydneySider.id)?.visiting).toBeNull();
-    expect(await getTravel(alex.id)).toMatchObject({ active: true, city: { key: "sydney" } });
+    expect(await getTravel(alex.id)).toEqual({
+      active: true,
+      place: { label: "Sydney", lat: -33.85, lng: 151.2 },
+    });
 
     await stopTravel(alex.id);
     expect(await isVisibleTo(alex, sydneySider.id)).toBe(false);
+  });
+
+  it("names a point it can't place as a spot on the map", async () => {
+    const alex = await person("man", "Alex");
+    await givePremium(alex.id);
+    setPlaceLookupForTests(async () => ({ features: [] }));
+    expect((await startTravel(alex.id, { lat: -40, lng: 160 })).label).toBe(UNNAMED_PLACE);
+    setPlaceLookupForTests(async () => {
+      throw new Error("down");
+    });
+    expect((await startTravel(alex.id, { lat: -40, lng: 160 })).label).toBe(UNNAMED_PLACE);
+    setPlaceLookupForTests(undefined);
   });
 
   it("goes home as soon as Premium ends, without anything else running", async () => {
     const alex = await person("man", "Alex");
     const sydneySider = await person("woman", "Maya", SYDNEY);
     await givePremium(alex.id);
-    await startTravel(alex.id, "sydney");
+    await startTravel(alex.id, SYDNEY);
     expect(await isVisibleTo(sydneySider, alex.id)).toBe(true);
 
     await givePremium(alex.id, "canceled");
     expect(await isVisibleTo(sydneySider, alex.id)).toBe(false);
-    expect(await getTravel(alex.id)).toMatchObject({ active: false, city: { key: "sydney" } });
+    expect(await getTravel(alex.id)).toMatchObject({ active: false, place: { lat: -33.85 } });
     // Stopping never needs Premium.
     await stopTravel(alex.id);
-    expect((await getTravel(alex.id)).city).toBeNull();
+    expect((await getTravel(alex.id)).place).toBeNull();
   });
 });

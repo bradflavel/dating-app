@@ -83,13 +83,13 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         {/* Only the chips scroll; the Filters button always stays in view. Chips fade out at
             the right edge instead of being cut off against the button. */}
         <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
-          {travel.active && travel.city && (
+          {travel.active && travel.place && (
             <Link
               href="/travel"
               className="bg-premium-subtle text-fg-premium flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap"
             >
               <PlaneIcon size={16} />
-              {travel.city.label}
+              {travel.place.label}
             </Link>
           )}
           <FilterChip>{`${filters ? gendersLabel(filters.interestedIn) : "Everyone"} · ${filters?.ageMin}–${filters?.ageMax}`}</FilterChip>
@@ -154,7 +154,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/discover">[
         ) : (
           <Empty
             tester={isDemoTester(user.email)}
-            travellingTo={travel.active ? (travel.city?.label ?? null) : null}
+            travellingTo={travel.active ? (travel.place?.label ?? null) : null}
           />
         )
       ) : swipe ? (

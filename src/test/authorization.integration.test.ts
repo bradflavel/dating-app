@@ -461,8 +461,9 @@ describe.skipIf(!adminUrl)("authorization rules (real Postgres)", () => {
       for (const who of [free, paid]) await passPerson(who, people.visible.id);
       await expect(undoPass(free, people.visible.id)).rejects.toBeInstanceOf(PremiumRequiredError);
       await expect(undoPass(paid, people.visible.id)).resolves.toBeUndefined();
-      await expect(startTravel(free.id, "sydney")).rejects.toBeInstanceOf(TravelError);
-      await expect(startTravel(paid.id, "sydney")).resolves.toBeUndefined();
+      const sydney = { lat: -33.87, lng: 151.21 };
+      await expect(startTravel(free.id, sydney)).rejects.toBeInstanceOf(TravelError);
+      await expect(startTravel(paid.id, sydney)).resolves.toMatchObject({ lat: -33.85 });
       await expect(saveCurrentSearch(free.id, "Mine")).rejects.toBeInstanceOf(SearchError);
       await expect(saveCurrentSearch(paid.id, "Mine")).resolves.toBeUndefined();
     });

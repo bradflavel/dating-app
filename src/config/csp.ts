@@ -9,7 +9,9 @@
  *   Development adds 'unsafe-eval' for React's error overlays.
  * - Connections: this site, plus Ably for real-time updates (ADR 0026). Stripe and
  *   Google are full-page redirects, so neither needs to be listed.
- * - Images: this site (photos go through /photos) and blob:/data: for upload previews.
+ * - Images: this site (photos go through /photos), blob:/data: for upload previews, and
+ *   MapTiler's map images for the travel map (ADR 0039). Only images: the map library is
+ *   bundled with the app, and place search goes through this site's server.
  * - Styles: this site's stylesheets and inline styles. Next.js injects some styles
  *   inline, and React sets `style` attributes for animations. The usual way CSS leaks
  *   data (loading an image or font from elsewhere) is blocked by img-src and font-src.
@@ -22,6 +24,9 @@ const ABLY = [
   "wss://*.ably-realtime.com",
 ];
 
+/** Map images for the travel map (ADR 0039). */
+const MAPTILER = "https://api.maptiler.com";
+
 export const CSP_REPORT_PATH = "/api/csp-report";
 
 export function cspDirectives(dev = false): Record<string, string[]> {
@@ -29,7 +34,7 @@ export function cspDirectives(dev = false): Record<string, string[]> {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "blob:", "data:"],
+    "img-src": ["'self'", "blob:", "data:", MAPTILER],
     "font-src": ["'self'"],
     "connect-src": ["'self'", ...ABLY],
     "worker-src": ["'self'"],
