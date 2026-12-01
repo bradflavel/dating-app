@@ -87,9 +87,10 @@ describe("searchPlaces", () => {
 });
 
 describe("placeName", () => {
-  it("picks the most local named place", async () => {
+  it("picks the town people know, not the village inside it or the wider region", async () => {
     setPlaceLookupForTests(async () => ({
       features: [
+        { text: "Lemon", place_name: "Lemon", place_type: ["locality"], center: [0, 0] },
         { text: "Philippines", place_name: "Philippines", place_type: ["country"], center: [0, 0] },
         { text: "Leyte", place_name: "Leyte", place_type: ["region"], center: [0, 0] },
         {
@@ -101,6 +102,16 @@ describe("placeName", () => {
       ],
     }));
     expect(await placeName(10.4, 125.2)).toBe("Hinunangan");
+  });
+
+  it("uses a smaller place when there's no town", async () => {
+    setPlaceLookupForTests(async () => ({
+      features: [
+        { text: "Queensland", place_name: "Queensland", place_type: ["region"], center: [0, 0] },
+        { text: "Mount Isa", place_name: "Mount Isa", place_type: ["locality"], center: [0, 0] },
+      ],
+    }));
+    expect(await placeName(-20.7, 139.5)).toBe("Mount Isa");
   });
 
   it("gives null when there's nowhere to name, or the lookup fails", async () => {

@@ -100,9 +100,24 @@ export async function searchPlaces(query: string): Promise<Place[]> {
 }
 
 /**
- * The name to show for a point: the town or area it's in, or null if there isn't one (out
- * at sea, say). The most local kind of place wins.
+ * Which name to show for a point, best first: the town or city people know it by, before
+ * the village, suburb or barangay inside it (which can be unfamiliar, like "Lemon" for a
+ * pin in Hinunangan), then wider areas.
  */
+const NAMING_ORDER = [
+  "municipality",
+  "joint_municipality",
+  "municipal_district",
+  "locality",
+  "place",
+  "neighbourhood",
+  "county",
+  "subregion",
+  "region",
+  "country",
+];
+
+/** The name to show for a point, or null if there isn't one (out at sea, say). */
 export async function placeName(lat: number, lng: number): Promise<string | null> {
   let raw: unknown;
   try {
@@ -113,7 +128,7 @@ export async function placeName(lat: number, lng: number): Promise<string | null
   const parsed = response.safeParse(raw);
   if (!parsed.success) return null;
   const rank = (f: Feature) =>
-    Math.min(...f.place_type.map((t) => PLACE_KINDS.indexOf(t)).filter((i) => i >= 0));
+    Math.min(...f.place_type.map((t) => NAMING_ORDER.indexOf(t)).filter((i) => i >= 0));
   const best = parsed.data.features.filter(isPlace).sort((a, b) => rank(a) - rank(b))[0];
   return best ? clean(best.text, 60) || null : null;
 }
