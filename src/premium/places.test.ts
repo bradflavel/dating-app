@@ -57,10 +57,20 @@ describe("searchPlaces", () => {
 
   it("says when search isn't set up, without calling anyone", async () => {
     vi.stubEnv("MAPTILER_SERVER_KEY", "");
+    vi.stubEnv("NEXT_PUBLIC_MAPTILER_KEY", "");
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     await expect(searchPlaces("Sydney")).rejects.toBeInstanceOf(PlaceSearchError);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the map's key when there's no separate search key", async () => {
+    vi.stubEnv("MAPTILER_SERVER_KEY", "");
+    vi.stubEnv("NEXT_PUBLIC_MAPTILER_KEY", "map-key");
+    const fetch = vi.fn(async () => Response.json({ features: [] }));
+    vi.stubGlobal("fetch", fetch);
+    await searchPlaces("Sydney");
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toContain("key=map-key");
   });
 
   it("never puts the key in an error", async () => {

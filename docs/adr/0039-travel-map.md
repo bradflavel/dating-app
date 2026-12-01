@@ -36,9 +36,7 @@ MapTiler with Leaflet, with snapped pins and a shared daily limit.
 - **The place name comes from the server:** the browser only sends coordinates. The server looks up the snapped point's town ("Hinunangan"), so nobody can put their own words on their card as "Visiting …". A point that isn't in a named place is "a spot on the map".
 - **Searches go through the server:** MapTiler sees this server asking, not the person. Searches are rate-limited (60 an hour).
 - **The browser loads map images from MapTiler directly,** so MapTiler sees the person's IP address and which part of the map they're looking at. The security policy allows images from `api.maptiler.com`, and nothing else from there: no scripts, no connections.
-- **Two keys:**
-  - `NEXT_PUBLIC_MAPTILER_KEY` draws the map. It's public by design, and restricted in MapTiler to the app's addresses.
-  - `MAPTILER_SERVER_KEY` is for search and is only ever sent from the server.
+- **One key:** MapTiler's free plan allows one key, so `NEXT_PUBLIC_MAPTILER_KEY` both draws the map and, sent from the server, searches. It's visible in browsers by design. Restricting it to the app's addresses in MapTiler would also block the server's searches, which come from no website, so it's unrestricted. Someone could copy it and use up the free monthly allowance, which would stop the map until the next month but can't cost money (the free plan has no card). On a paid plan, `MAPTILER_SERVER_KEY` can be a separate secret key just for search, and the browser key can then be restricted.
 - **Storage:** the existing columns are reused. `travel_city` now holds the place's name, and `travel_location` the snapped point. Migration 0027 turns any old city keys ("sydney") into names ("Sydney"), so current travellers carry on.
 
 ## Consequences

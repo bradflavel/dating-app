@@ -47,9 +47,16 @@ const isPlace = (f: Feature) => f.place_type.some((t) => PLACE_KINDS.includes(t)
 
 type Lookup = (path: string, params: Record<string, string>) => Promise<unknown>;
 
+/**
+ * The key for search. MapTiler's free plan allows one key, so it's normally the map's own
+ * key; a separate secret key can be set on a paid plan.
+ */
+const searchKey = () =>
+  process.env.MAPTILER_SERVER_KEY?.trim() || process.env.NEXT_PUBLIC_MAPTILER_KEY?.trim();
+
 /** Calls MapTiler. Errors never include the address, which holds the key. */
 const maptiler: Lookup = async (path, params) => {
-  const key = process.env.MAPTILER_SERVER_KEY?.trim();
+  const key = searchKey();
   if (!key) throw new PlaceSearchError("Place search isn't set up yet.");
   const url = new URL(`https://api.maptiler.com/geocoding/${path}.json`);
   for (const [k, v] of Object.entries({ ...params, key })) url.searchParams.set(k, v);
