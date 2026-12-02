@@ -3,7 +3,7 @@ import "leaflet/dist/leaflet.css";
 import type { Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
-import { endTravel, findTravelPlaces, travelTo } from "@/premium/actions";
+import { findTravelPlaces, travelTo } from "@/premium/actions";
 import type { Place } from "@/premium/places";
 import { snapToGrid, TRAVEL_CHANGES_PER_DAY } from "@/premium/travel-grid";
 
@@ -41,6 +41,8 @@ export function TravelMap({
   // The place picked from search, if any. The server only uses its name once it has checked
   // the place really is near the pin.
   const [chosen, setChosen] = useState<string | null>(null);
+  // Whether the pin is still where that search put it, to name the button after the place.
+  const [atChosen, setAtChosen] = useState(false);
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -53,10 +55,12 @@ export function TravelMap({
     void import("leaflet").then((L) => {
       if (cancelled || !box.current || map.current) return;
       const start = travelling ?? home;
-      const m = L.map(box.current, { worldCopyJump: true }).setView(
+      const m = L.map(box.current, { worldCopyJump: true, zoomControl: false }).setView(
         start ? [start.lat, start.lng] : [10, 140],
         start ? (travelling ? 10 : 6) : 2,
       );
+      // Bottom right, so the search box can sit across the top of the map.
+      L.control.zoom({ position: "bottomright" }).addTo(m);
       if (MAP_KEY) {
         L.tileLayer(`https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${MAP_KEY}`, {
           tileSize: 512,
@@ -66,7 +70,10 @@ export function TravelMap({
           attribution: ATTRIBUTION,
         }).addTo(m);
       }
-      m.on("click", (e) => setPin(snapToGrid(e.latlng.lat, e.latlng.lng)));
+      m.on("click", (e) => {
+        setPin(snapToGrid(e.latlng.lat, e.latlng.lng));
+        setAtChosen(false);
+      });
       map.current = m;
       // Draws the pin if one was set before the map loaded.
       setPin((p) => (p ? { ...p } : p));
@@ -95,6 +102,7 @@ export function TravelMap({
         marker.current.on("dragend", () => {
           const at = marker.current!.getLatLng();
           setPin(snapToGrid(at.lat, at.lng));
+          setAtChosen(false);
         });
       } else {
         marker.current.setLatLng([pin.lat, pin.lng]);
@@ -128,6 +136,7 @@ export function TravelMap({
     const point = snapToGrid(place.lat, place.lng);
     setPin(point);
     setChosen(place.label);
+    setAtChosen(true);
     setPlaces([]);
     setQuery(place.label);
     map.current?.setView([point.lat, point.lng], 10);
@@ -136,57 +145,55 @@ export function TravelMap({
   const moved = pin && (!travelling || pin.lat !== travelling.lat || pin.lng !== travelling.lng);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="relative">
-        <label htmlFor="travel-search" className="sr-only">
-          Search for a place
-        </label>
-        <input
-          id="travel-search"
-          type="search"
-          autoComplete="off"
-          placeholder="Search for a town or city"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (e.target.value.trim().length < MIN_SEARCH) setPlaces([]);
-          }}
-          className="bg-surface text-fg text-body-m border-border focus:border-border-brand w-full rounded-full border px-5 py-3 outline-none"
+    <div className="flex flex-col gap-3">
+      <div className="border-border relative h-96 w-full overflow-hidden rounded-2xl border">
+        <div
+          ref={box}
+          role="application"
+          aria-label="Map. Tap to drop a pin."
+          className="bg-muted z-0 size-full"
         />
-        {places.length > 0 && (
-          <ul className="bg-surface border-border absolute inset-x-0 top-full z-[1000] mt-1 overflow-hidden rounded-xl border shadow-lg">
-            {places.map((p) => (
-              <li key={`${p.lat},${p.lng},${p.detail}`}>
-                <button
-                  type="button"
-                  onClick={() => choose(p)}
-                  className="hover:bg-subtle flex w-full flex-col px-4 py-2.5 text-left"
-                >
-                  <span className="text-fg text-base font-semibold">{p.label}</span>
-                  <span className="text-body-s text-fg-muted">{p.detail}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {searching && places.length === 0 && (
-          <p className="text-body-s text-fg-muted mt-1 px-2">Searching…</p>
-        )}
-      </div>
 
-      <div
-        ref={box}
-        role="application"
-        aria-label="Map. Tap to drop a pin where you're travelling."
-        className="bg-muted border-border z-0 h-80 w-full overflow-hidden rounded-xl border"
-      />
-      <p className="text-body-s text-fg-muted flex items-center gap-2">
-        Tap the map or drag the pin.
-        <InfoTip id="travel-grid-tip" label="Why the pin jumps">
-          Pins land on a grid about 5 km apart, so nobody can use travel mode to pin down where
-          someone lives. You can move it {TRAVEL_CHANGES_PER_DAY} times a day.
-        </InfoTip>
-      </p>
+        {/* Search, floating across the top of the map. */}
+        <div className="absolute inset-x-3 top-3 z-[1000]">
+          <label htmlFor="travel-search" className="sr-only">
+            Search for a place
+          </label>
+          <input
+            id="travel-search"
+            type="search"
+            autoComplete="off"
+            placeholder="Search for a town or city"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (e.target.value.trim().length < MIN_SEARCH) setPlaces([]);
+            }}
+            className="bg-surface text-fg text-body-m border-border focus:border-border-brand w-full rounded-full border px-5 py-3 shadow-md outline-none"
+          />
+          {places.length > 0 && (
+            <ul className="bg-surface border-border mt-1 overflow-hidden rounded-xl border shadow-lg">
+              {places.map((p) => (
+                <li key={`${p.lat},${p.lng},${p.detail}`}>
+                  <button
+                    type="button"
+                    onClick={() => choose(p)}
+                    className="hover:bg-subtle flex w-full flex-col px-4 py-2.5 text-left"
+                  >
+                    <span className="text-fg text-base font-semibold">{p.label}</span>
+                    <span className="text-body-s text-fg-muted">{p.detail}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {searching && places.length === 0 && (
+            <p className="bg-surface text-body-s text-fg-muted mt-1 w-fit rounded-full px-3 py-1 shadow-sm">
+              Searching…
+            </p>
+          )}
+        </div>
+      </div>
 
       {error && (
         <p role="alert" className="text-fg-danger text-body-s">
@@ -194,37 +201,29 @@ export function TravelMap({
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={!moved || pending}
-        onClick={() =>
-          pin &&
-          startTransition(async () => {
-            const result = await travelTo(pin, chosen ?? undefined);
-            setError(result.error ?? null);
-          })
-        }
-        className="bg-premium text-on-premium rounded-full px-6 py-3.5 text-base font-semibold disabled:opacity-50"
-      >
-        {pending ? "Working…" : travelling ? "Travel here instead" : "Travel here"}
-      </button>
-      {travelling && (
+      {moved ? (
         <button
           type="button"
           disabled={pending}
           onClick={() =>
+            pin &&
             startTransition(async () => {
-              const result = await endTravel();
+              const result = await travelTo(pin, chosen ?? undefined);
               setError(result.error ?? null);
-              setPin(null);
-              marker.current?.remove();
-              marker.current = null;
             })
           }
-          className="border-border-strong text-fg bg-surface rounded-full border px-6 py-3 text-base font-semibold disabled:opacity-60"
+          className="bg-premium text-on-premium rounded-full px-6 py-3.5 text-base font-semibold disabled:opacity-60"
         >
-          Stop travelling
+          {pending ? "Working…" : atChosen && chosen ? `Travel to ${chosen}` : "Travel here"}
         </button>
+      ) : (
+        <p className="text-body-s text-fg-muted flex items-center gap-2">
+          Search, or tap the map to drop a pin.
+          <InfoTip id="travel-grid-tip" label="Why the pin jumps">
+            Pins land on a grid about 5 km apart, so nobody can use travel mode to pin down where
+            someone lives. You can move it {TRAVEL_CHANGES_PER_DAY} times a day.
+          </InfoTip>
+        </p>
       )}
     </div>
   );

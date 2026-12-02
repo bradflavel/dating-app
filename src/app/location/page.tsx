@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LocationForm } from "@/app/onboarding/location/location-form";
 import { requireUser } from "@/auth/session";
-import { CrownIcon, PlaneIcon } from "@/components/icons";
+import { CheckIcon, CrownIcon, MapPinIcon, PlaneIcon } from "@/components/icons";
 import { TravelMap } from "@/components/premium/travel-map";
+import { UseLocationButton } from "@/components/premium/use-location-button";
 import { BackLink } from "@/components/ui/back-link";
 import { InfoTip } from "@/components/ui/info-tip";
 import { LocalDate } from "@/components/ui/local-date";
@@ -44,75 +45,83 @@ async function Location() {
   ]);
   const travelling = travel.active ? travel.place : null;
 
+  const card = (active: boolean) =>
+    `flex items-center gap-3 rounded-2xl border p-4 ${active ? "border-border-brand bg-brand-subtle" : "border-border bg-surface"}`;
+  const inUse = (
+    <span className="text-fg-brand flex shrink-0 items-center gap-1 text-sm font-semibold">
+      <CheckIcon size={18} /> In use
+    </span>
+  );
+
   return (
     <>
-      <p
-        role="status"
-        className={`text-body-m flex items-center gap-2 rounded-xl p-4 ${travelling ? "bg-premium-subtle text-fg" : "bg-subtle text-fg-muted"}`}
-      >
-        {travelling && <PlaneIcon size={18} className="text-fg-premium shrink-0" />}
-        {travelling
-          ? `You're travelling to ${travelling.label}. Discover shows people near there.`
-          : "Discover shows people near your location."}
-      </p>
-
-      <section className="flex flex-col gap-3" aria-labelledby="your-location">
-        <h2
-          id="your-location"
-          className="text-heading-s text-fg flex items-center gap-2 font-semibold"
-        >
-          Your location
-          <InfoTip id="location-tip" label="How your location is kept private">
-            It comes from your phone, is moved slightly in a fixed, private direction and rounded to
-            about 1 km. Other people only ever see a rough distance, never where you are.
-          </InfoTip>
+      <section className="flex flex-col gap-3" aria-labelledby="near">
+        <h2 id="near" className="text-label-s text-fg-muted font-semibold">
+          Discover shows people near
         </h2>
-        <p className="text-body-s text-fg-muted">
-          {home?.updatedAt ? (
-            <>
-              From your phone, updated <LocalDate iso={home.updatedAt.toISOString()} style="long" />
-              .
-            </>
-          ) : (
-            "From your phone."
-          )}
-          {travelling && " Used again when you stop travelling."}
-        </p>
-        <LocationForm editing settings />
-      </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="travel">
-        <h2 id="travel" className="text-heading-s text-fg flex items-center gap-2 font-semibold">
-          <CrownIcon size={18} className="text-fg-premium" />
-          Travel somewhere else
-        </h2>
-        {premium ? (
-          <TravelMap
-            // Rebuilt when travel changes, so the map starts at the new place.
-            key={travelling ? `${travelling.lat},${travelling.lng}` : "here"}
-            travelling={travelling}
-            home={home}
-          />
-        ) : (
-          <div className="bg-premium-subtle flex flex-col items-start gap-3 rounded-xl p-5">
-            {travel.place && (
-              <p className="text-body-s text-fg">
-                Travelling to {travel.place.label} is paused because Premium has ended.
-              </p>
-            )}
-            <p className="text-body-m text-fg">
-              Search anywhere before you get there, and be found there too.
+        <div className={card(!travelling)}>
+          <MapPinIcon size={22} className="text-fg-brand shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-fg flex items-center gap-2 text-base font-semibold">
+              Your current location
+              <InfoTip id="location-tip" label="How your location is kept private">
+                It comes from your phone, is moved slightly in a fixed, private direction and
+                rounded to about 1 km. Other people only ever see a rough distance.
+              </InfoTip>
             </p>
+            <div className="text-body-s text-fg-muted flex flex-wrap items-baseline gap-x-1.5">
+              {home?.updatedAt && (
+                <span>
+                  Updated <LocalDate iso={home.updatedAt.toISOString()} style="short" /> ·
+                </span>
+              )}
+              <LocationForm editing settings />
+            </div>
+          </div>
+          {travelling ? <UseLocationButton /> : inUse}
+        </div>
+
+        <div className={card(Boolean(travelling))}>
+          <PlaneIcon size={22} className="text-fg-premium shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-fg text-base font-semibold">
+              {travelling ? capitalise(travelling.label) : "Travel somewhere else"}
+            </p>
+            <p className="text-body-s text-fg-muted">
+              {travelling
+                ? "Travelling"
+                : premium
+                  ? "Pick a place on the map below"
+                  : travel.place
+                    ? `Paused: Premium has ended`
+                    : "Search anywhere before you get there"}
+            </p>
+          </div>
+          {travelling ? (
+            inUse
+          ) : premium ? null : (
             <Link
               href="/premium"
-              className="bg-premium text-on-premium flex items-center gap-2 rounded-full px-6 py-3 text-base font-semibold"
+              className="bg-premium text-on-premium flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold"
             >
-              <CrownIcon size={18} />
-              Get Premium
+              <CrownIcon size={14} /> Premium
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </section>
+
+      {premium && (
+        <TravelMap
+          // Rebuilt when travel changes, so the map starts at the new place.
+          key={travelling ? `${travelling.lat},${travelling.lng}` : "here"}
+          travelling={travelling}
+          home={home}
+        />
+      )}
     </>
   );
 }
+
+/** "a spot on the map" reads oddly as a title. */
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

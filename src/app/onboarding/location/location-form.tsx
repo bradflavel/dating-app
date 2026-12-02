@@ -54,24 +54,8 @@ export function LocationForm({
 
   const error = geoError ?? state.errors?.location;
 
-  return (
-    <form
-      ref={formRef}
-      onSubmit={onSubmit}
-      className={settings ? "flex flex-col gap-4" : "flex flex-1 flex-col gap-6"}
-    >
-      <input type="hidden" name="latitude" value={coords.lat} />
-      <input type="hidden" name="longitude" value={coords.lng} />
-      {settings && <input type="hidden" name="stay" value="1" />}
-
-      <div className={settings ? "hidden" : "bg-brand-subtle flex flex-col gap-2 rounded-lg p-4"}>
-        <p className="text-body-m text-fg font-semibold">Your exact location stays private</p>
-        <p className="text-body-s text-fg-muted">
-          We round your location to about 1 km before saving it, and other people only ever see an
-          approximate distance, never where you are.
-        </p>
-      </div>
-
+  const problems = (
+    <>
       {error && (
         <p role="alert" className="text-fg-danger text-body-s">
           {error}
@@ -103,27 +87,63 @@ export function LocationForm({
               </li>
             </ol>
           </div>
-          <p>Then tap &ldquo;Use my location&rdquo; again.</p>
+          <p>Then try again.</p>
         </div>
       )}
+    </>
+  );
 
-      <div className={settings ? "" : "mt-auto pt-4"}>
+  if (settings) {
+    // A small "Update" next to when it was last set, on the Location page.
+    return (
+      <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3">
+        <input type="hidden" name="latitude" value={coords.lat} />
+        <input type="hidden" name="longitude" value={coords.lng} />
+        <input type="hidden" name="stay" value="1" />
+        <button
+          type="button"
+          onClick={locate}
+          disabled={locating || pending}
+          aria-label="Update your current location"
+          className="text-fg-brand w-fit font-semibold disabled:opacity-60"
+        >
+          {locating ? "Finding you…" : pending ? "Saving…" : "Update"}
+        </button>
+        {problems}
+      </form>
+    );
+  }
+
+  return (
+    <form ref={formRef} onSubmit={onSubmit} className="flex flex-1 flex-col gap-6">
+      <input type="hidden" name="latitude" value={coords.lat} />
+      <input type="hidden" name="longitude" value={coords.lng} />
+
+      <div className="bg-brand-subtle flex flex-col gap-2 rounded-lg p-4">
+        <p className="text-body-m text-fg font-semibold">Your exact location stays private</p>
+        <p className="text-body-s text-fg-muted">
+          We round your location to about 1 km before saving it, and other people only ever see an
+          approximate distance, never where you are.
+        </p>
+      </div>
+
+      {problems}
+
+      <div className="mt-auto pt-4">
         {/* Locating first, then the form submits itself with the coordinates. */}
         <button
           type="button"
           onClick={locate}
           disabled={locating || pending}
-          className={`w-full rounded-full px-6 py-3.5 text-base font-semibold transition-opacity disabled:opacity-60 ${settings ? "border-border-strong text-fg bg-surface border" : "bg-brand text-on-brand"}`}
+          className="bg-brand text-on-brand w-full rounded-full px-6 py-3.5 text-base font-semibold transition-opacity disabled:opacity-60"
         >
           {locating
             ? "Finding you…"
             : pending
               ? "Saving…"
-              : settings
-                ? "Update from my phone"
-                : editing
-                  ? "Update my location"
-                  : "Use my location"}
+              : editing
+                ? "Update my location"
+                : "Use my location"}
         </button>
       </div>
     </form>
