@@ -7,6 +7,7 @@ import { CrownIcon } from "@/components/icons";
 import { LocalDate } from "@/components/ui/local-date";
 import { NotificationSettings } from "@/components/notify/notification-settings";
 import { SiteLinks } from "@/components/site-links";
+import { getContactDetails } from "@/contacts/data";
 import { getFilters } from "@/discovery/data";
 import { isDemoTester } from "@/discovery/testers";
 import { isModerator } from "@/moderation/moderators";
@@ -46,13 +47,14 @@ async function Account() {
   const next = await nextOnboardingStep(user.id);
   if (next) redirect(`/onboarding/${next}`);
 
-  const [profile, photos, premium, subscription, filters, travel] = await Promise.all([
+  const [profile, photos, premium, subscription, filters, travel, contacts] = await Promise.all([
     getProfile(user.id),
     listPhotos(user.id),
     hasPremium(user.id),
     getSubscription(user.id),
     getFilters(user.id),
     getTravel(user.id),
+    getContactDetails(user.id),
   ]);
   if (!profile) redirect("/onboarding/about");
   const prefs = filters?.preferences;
@@ -172,6 +174,11 @@ async function Account() {
               ? `${gendersLabel(prefs.interestedIn)} · ${prefs.ageMin}–${prefs.ageMax}`
               : undefined
           }
+        />
+        <Row
+          href="/contacts"
+          label="Contact details"
+          detail={contacts.length > 0 ? `${contacts.length} saved` : "To share in chats"}
         />
       </Group>
 

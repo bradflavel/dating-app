@@ -6,7 +6,7 @@
  * - rate-limit.ts: rate limit counters for app features
  * - discovery.ts: deeper Discover filters
  * - likes.ts: likes, passes and matches
- * - chat.ts: messages, closures and busy extensions
+ * - chat.ts: messages, closures, busy extensions and saved contact details
  * - safety.ts: blocks, reports and suspended accounts
  * - notify.ts: push subscriptions and sent reminders
  * - premium.ts: Stripe subscriptions, handled webhook events, saved searches and alerts
