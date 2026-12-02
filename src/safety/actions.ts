@@ -74,6 +74,7 @@ const reportInput = z.object({
   reason: z.enum(REPORT_REASON_VALUES, { error: "Choose what happened." }),
   // Generous here; the data layer applies the real limit after trimming.
   details: z.string().max(5000).default(""),
+  messageId: z.uuid().optional(),
 });
 
 export async function report(_: SafetyResult, formData: FormData): Promise<SafetyResult> {
@@ -82,6 +83,7 @@ export async function report(_: SafetyResult, formData: FormData): Promise<Safet
     otherId: formData.get("otherId"),
     reason: formData.get("reason") ?? undefined,
     details: formData.get("details") ?? "",
+    messageId: formData.get("messageId") || undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   // Checked before the daily limit, so fixing a form mistake doesn't use up a report.
@@ -95,6 +97,7 @@ export async function report(_: SafetyResult, formData: FormData): Promise<Safet
     await reportPerson({ id: user.id, email: user.email }, parsed.data.otherId, {
       reason: parsed.data.reason,
       details: parsed.data.details,
+      messageId: parsed.data.messageId,
     });
   } catch (error) {
     if (error instanceof SafetyError) return { error: error.message };

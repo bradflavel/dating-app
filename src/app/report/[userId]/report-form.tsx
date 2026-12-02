@@ -4,7 +4,7 @@ import { useFormAction } from "@/components/ui/use-form-action";
 import { report, type SafetyResult } from "@/safety/actions";
 import { MAX_REPORT_DETAILS, REPORT_REASONS } from "@/safety/options";
 
-export function ReportForm({ otherId }: { otherId: string }) {
+export function ReportForm({ otherId, messageId }: { otherId: string; messageId?: string }) {
   const { state, pending, onSubmit } = useFormAction<SafetyResult>(report, {});
   const [reason, setReason] = useState<string>("");
   const [details, setDetails] = useState("");
@@ -12,6 +12,7 @@ export function ReportForm({ otherId }: { otherId: string }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6">
       <input type="hidden" name="otherId" value={otherId} />
+      {messageId && <input type="hidden" name="messageId" value={messageId} />}
       <fieldset className="flex flex-col gap-2">
         <legend className="text-label-s text-fg-muted mb-2 font-semibold">What happened?</legend>
         {REPORT_REASONS.map((r) => (

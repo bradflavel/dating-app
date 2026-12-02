@@ -25,6 +25,7 @@ import {
   canActOn,
   listBlocked,
   listEndedConversations,
+  reportableMessage,
   reportPerson,
   SafetyError,
   unblockPerson,
@@ -216,6 +217,39 @@ describe.skipIf(!adminUrl)("safety (real Postgres)", () => {
       { fromReported: true, body: "Ben Lomond, every time!" },
     ]);
     expect(await getDb().select().from(reports)).toHaveLength(1);
+  });
+
+  it("reports one message from the chat, and only one the other person sent", async () => {
+    const { alex, maya } = await matchedPair();
+    const theirs = await getDb()
+      .select({ id: messages.id, senderId: messages.senderId })
+      .from(messages)
+      .where(or(eq(messages.senderId, maya.id), eq(messages.senderId, alex.id)));
+    const fromMaya = theirs.find((m) => m.senderId === maya.id)!.id;
+    const fromAlex = theirs.find((m) => m.senderId === alex.id)!.id;
+
+    // The form only shows a message Maya sent Alex.
+    expect((await reportableMessage(alex, maya.id, fromMaya))?.body).toBe(
+      "Ben Lomond, every time!",
+    );
+    expect(await reportableMessage(alex, maya.id, fromAlex)).toBeNull();
+    expect(await reportableMessage(alex, maya.id, randomUUID())).toBeNull();
+
+    // His own message can't be reported as hers, and nothing is reported or blocked.
+    await expect(
+      reportPerson(alex, maya.id, { reason: "harassment", details: "", messageId: fromAlex }),
+    ).rejects.toBeInstanceOf(SafetyError);
+    expect(await getDb().select().from(reports)).toHaveLength(0);
+    expect(await isVisibleTo(alex, maya.id)).toBe(true);
+
+    await reportPerson(alex, maya.id, { reason: "harassment", details: "", messageId: fromMaya });
+    const [report] = await getDb().select().from(reports);
+    expect(report.messageId).toBe(fromMaya);
+    const kept = await getDb()
+      .select({ id: reportMessages.messageId })
+      .from(reportMessages)
+      .where(eq(reportMessages.reportId, report.id));
+    expect(kept.map((k) => k.id)).toContain(fromMaya);
   });
 
   it("lets someone report a person who blocked them after harassing them", async () => {
