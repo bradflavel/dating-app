@@ -16,16 +16,24 @@ import { onboardingStatus } from "@/profile/guard";
 export const metadata: Metadata = { title: "Chats" };
 
 /** Matches and conversations (Figma "v2 · Chats"). */
-export default function ChatsPage() {
+export default function ChatsPage({ searchParams }: PageProps<"/chats">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 pt-6">
       <h1 className="font-display text-display-l text-fg px-2 font-semibold">Chats</h1>
       <Suspense fallback={<p className="text-body-m text-fg-muted px-2">Loading…</p>}>
-        <Chats />
+        <Chats searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
+
+/** Narrowing the conversation list. With at most 20 chats, these are filters, not sorts. */
+const SHOWS = [
+  { value: "all", label: "All" },
+  { value: "your-turn", label: "Your turn" },
+  { value: "unread", label: "Unread" },
+] as const;
+type Show = (typeof SHOWS)[number]["value"];
 
 function Avatar({ photoId, size }: { photoId: string | null; size: string }) {
   return photoId ? (
@@ -42,7 +50,9 @@ function Avatar({ photoId, size }: { photoId: string | null; size: string }) {
   );
 }
 
-async function Chats() {
+async function Chats({ searchParams }: { searchParams: PageProps<"/chats">["searchParams"] }) {
+  const { show: rawShow } = await searchParams;
+  const show: Show = SHOWS.some((s) => s.value === rawShow) ? (rawShow as Show) : "all";
   const user = await requireUser();
   const next = await onboardingStatus(user.id);
   if (next) redirect(`/onboarding/${next}`);
@@ -52,6 +62,14 @@ async function Chats() {
   const fresh = all.filter((c) => c.lastBody === null);
   const talking = all.filter((c) => c.lastBody !== null);
   const yourTurn = talking.filter((c) => c.turn.kind === "mine").length;
+  const counts: Record<Show, number> = {
+    all: talking.length,
+    "your-turn": yourTurn,
+    unread: talking.filter((c) => c.unread > 0).length,
+  };
+  const shown = talking.filter((c) =>
+    show === "your-turn" ? c.turn.kind === "mine" : show === "unread" ? c.unread > 0 : true,
+  );
 
   if (all.length === 0) {
     return (
@@ -104,13 +122,40 @@ async function Chats() {
             </p>
           )}
         </div>
+        {talking.length > 0 && (
+          <nav aria-label="Show" className="flex gap-2 px-2 pt-2 pb-1">
+            {SHOWS.map((s) => {
+              const active = s.value === show;
+              return (
+                <Link
+                  key={s.value}
+                  href={s.value === "all" ? "/chats" : `/chats?show=${s.value}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${active ? "border-border-brand bg-brand-subtle text-fg-brand" : "border-border bg-surface text-fg"}`}
+                >
+                  {s.label}
+                  {s.value !== "all" && counts[s.value] > 0 && (
+                    <>
+                      {" "}
+                      <span className="ml-1 opacity-70">{counts[s.value]}</span>
+                    </>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
         {talking.length === 0 ? (
           <p className="text-body-s text-fg-muted px-2">
             Pick a new match above and say something about their profile.
           </p>
+        ) : shown.length === 0 ? (
+          <p className="text-body-s text-fg-muted px-2 py-3">
+            {show === "unread" ? "You've read everything." : "Nobody's waiting on you."}
+          </p>
         ) : (
           <ul className="flex flex-col">
-            {talking.map((c) => (
+            {shown.map((c) => (
               <li key={c.userId}>
                 <ConversationRow c={c} />
               </li>
