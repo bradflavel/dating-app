@@ -7,6 +7,13 @@ import { matches, messages, photos, profiles } from "@/db/schema";
 import { canSeeProfile, getVisibleProfile, type Viewer } from "@/discovery/data";
 import { blockedBetween, suspended } from "@/safety/sql";
 import { notifyMessage } from "@/notify/events";
+import { savedContact } from "@/contacts/data";
+import {
+  contactText,
+  SHARE_AFTER_MESSAGES,
+  type ContactKind,
+  type SavedContact,
+} from "@/contacts/options";
 import { busyTimes, closeOverdue, countActiveChats } from "./closure";
 import { turnFor, type Turn } from "./turns";
 import {
@@ -26,6 +33,9 @@ import {
  *   a near-copy of the sender's own recent openers (pg_trgm similarity).
  * - Messages are stored per pair and kept, so later safety features (reports) can see
  *   what was said.
+ * - A saved contact detail can be shared as a card once each person has sent a few
+ *   messages (ADR 0040). The value is read from the sender's saved details here, never
+ *   taken from the browser.
  */
 
 export class NotMatchedError extends Error {
@@ -100,11 +110,17 @@ async function sendableIdeas(senderId: string, ideas: string[]): Promise<string[
   return rows.map((r) => r.idea);
 }
 
-export async function sendMessage(viewer: Viewer, otherId: string, input: string) {
-  const body = normaliseMessage(input);
-  if (body.length === 0) throw new InvalidMessageError("Write a message first.");
-  if (body.length > MAX_MESSAGE_LENGTH) {
-    throw new InvalidMessageError(`Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
+/** A written message, or one of the sender's saved contact details to share as a card. */
+export type MessageInput = string | { contact: ContactKind };
+
+export async function sendMessage(viewer: Viewer, otherId: string, input: MessageInput) {
+  const sharing = typeof input === "string" ? null : input.contact;
+  const written = typeof input === "string" ? normaliseMessage(input) : null;
+  if (written !== null) {
+    if (written.length === 0) throw new InvalidMessageError("Write a message first.");
+    if (written.length > MAX_MESSAGE_LENGTH) {
+      throw new InvalidMessageError(`Keep it under ${MAX_MESSAGE_LENGTH} characters.`);
+    }
   }
   const p = pair(viewer.id, otherId);
   // A chat that's past its deadline closes now, rather than taking a late message.
@@ -126,10 +142,30 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
       .where(and(eq(matches.userA, p.userA), eq(matches.userB, p.userB)));
     if (!match || people.length !== 2) throw new NotMatchedError();
 
-    const [{ count }] = await tx
-      .select({ count: sql<number>`count(*)::int` })
+    const sentBy = await tx
+      .select({ senderId: messages.senderId, count: sql<number>`count(*)::int` })
       .from(messages)
-      .where(samePair(viewer.id, otherId));
+      .where(samePair(viewer.id, otherId))
+      .groupBy(messages.senderId);
+    const count = sentBy.reduce((sum, s) => sum + s.count, 0);
+    const other = people.find((x) => x.userId === otherId);
+
+    let contact: SavedContact | null = null;
+    if (sharing) {
+      // Demo people only ever answer the opener, so the rule can't be met with them, and
+      // testers need to try sharing. Nobody real receives what's sent to a demo.
+      if (!other?.isDemo && !canShareContact(sentBy, viewer.id, otherId)) {
+        throw new InvalidMessageError(
+          `You can share contact details once you've each sent ${SHARE_AFTER_MESSAGES} messages.`,
+        );
+      }
+      if (count === 0) throw new InvalidMessageError("Say hello with a message first.");
+      const value = await savedContact(tx, viewer.id, sharing);
+      if (!value) throw new InvalidMessageError("That isn't in your contact details any more.");
+      contact = { kind: sharing, value };
+    }
+    const body = contact ? contactText(contact.kind, contact.value) : (written ?? "");
+
     if (count === 0) {
       if ((await countActiveChats(tx, viewer.id)) >= MAX_ACTIVE_CHATS) {
         throw new InvalidMessageError(
@@ -157,13 +193,18 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
 
     const [sent] = await tx
       .insert(messages)
-      .values({ ...p, senderId: viewer.id, body })
+      .values({
+        ...p,
+        senderId: viewer.id,
+        body,
+        contactKind: contact?.kind,
+        contactValue: contact?.value,
+      })
       .returning({ id: messages.id });
 
     // Demo people can't log in, so they answer an opener with a canned line, a moment
     // later. Only the opener: after that they go quiet, so testers can also see what
     // waiting on someone looks like (ADR 0025).
-    const other = people.find((x) => x.userId === otherId);
     if (other?.isDemo && count === 0) {
       await tx.insert(messages).values({
         ...p,
@@ -179,7 +220,24 @@ export async function sendMessage(viewer: Viewer, otherId: string, input: string
   return sent;
 }
 
-export type ChatMessage = { id: string; mine: boolean; body: string; createdAt: Date };
+export type ChatMessage = {
+  id: string;
+  mine: boolean;
+  body: string;
+  createdAt: Date;
+  /** A shared contact card, if that's what this is. */
+  contact: SavedContact | null;
+};
+
+/** Whether each person has sent enough messages for contact details to be shared. */
+export function canShareContact(
+  sentBy: { senderId: string; count: number }[],
+  viewerId: string,
+  otherId: string,
+): boolean {
+  const sent = (id: string) => sentBy.find((s) => s.senderId === id)?.count ?? 0;
+  return sent(viewerId) >= SHARE_AFTER_MESSAGES && sent(otherId) >= SHARE_AFTER_MESSAGES;
+}
 
 /**
  * A conversation, or null if they aren't matched (or it just closed). Marks their
@@ -203,6 +261,8 @@ export async function openConversation(viewer: Viewer, otherId: string) {
       senderId: messages.senderId,
       body: messages.body,
       createdAt: messages.createdAt,
+      contactKind: messages.contactKind,
+      contactValue: messages.contactValue,
     })
     .from(messages)
     .where(samePair(viewer.id, otherId))
@@ -232,7 +292,24 @@ export async function openConversation(viewer: Viewer, otherId: string) {
       mine: m.senderId === viewer.id,
       body: m.body,
       createdAt: m.createdAt,
+      contact:
+        m.contactKind && m.contactValue ? { kind: m.contactKind, value: m.contactValue } : null,
     })),
+    /**
+     * Whether contact details can be shared yet (ADR 0040). Always for demo people, who
+     * only answer the opener.
+     */
+    canShareContact:
+      rows.length > 0 &&
+      (profile.isDemo ||
+        canShareContact(
+          [viewer.id, otherId].map((id) => ({
+            senderId: id,
+            count: rows.filter((m) => m.senderId === id).length,
+          })),
+          viewer.id,
+          otherId,
+        )),
     /**
      * No chat yet, and already at the limit: the page says so before anyone types, since
      * sending would be refused.

@@ -14,6 +14,7 @@ A dating app holds some of the most sensitive data people share online: who they
 | Orientation and gender                 | Being outed can be dangerous                                   | `profiles.gender`, `interested_in`, and `gender_details` (shown only when added, never matched: [ADR 0038](../adr/0038-gender-options.md))         |
 | Sensitive answers (religion, politics) | Special-category data; consent-based                           | `profiles`, shown only if the person chooses ([ADR 0015](../adr/0015-sensitive-profile-data-and-filters.md))                                       |
 | Messages                               | Private conversations; evidence in reports                     | `messages`, `report_messages` ([ADR 0023](../adr/0023-messaging-between-matches.md), [ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)) |
+| Contact details                        | Lets someone reach a person outside the app, past blocking     | `contact_details`, shared cards in `messages` ([ADR 0040](../adr/0040-contact-sharing.md))                                                         |
 | Who likes whom, blocks, reports        | Social harm if revealed (a block or report is never announced) | `likes`, `passes`, `blocks`, `reports`                                                                                                             |
 | Accounts and sessions                  | Taking over someone's account exposes all of the above         | Better Auth tables, Google sign-in ([ADR 0017](../adr/0017-self-hosted-better-auth-over-neon-managed.md))                                          |
 | Premium status and payments            | Getting paid features free; charging people wrongly            | `premium_subscriptions`, Stripe ([ADR 0028](../adr/0028-premium-payments-and-entitlements.md))                                                     |
@@ -107,6 +108,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 - Moderator and demo-tester rights come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`), checked in both the pages and the actions. Moderators can see a reported person's photos only while a report is open or recently resolved, and a suspension acts on the person named in the report, never an id sent by the form.
 - Suspended people's chats are frozen: no reminders, closures or notifications name the people they talked to.
 - Premium is checked in the data layer next to each feature's other rules, not in the UI.
+- Saved contact details are only read for their owner. A shared card carries the sender's saved value, read on the server, and only after each person has sent 3 messages; its link is built from that checked value ([ADR 0040](../adr/0040-contact-sharing.md)).
 - **Supply chain** ([ADR 0010](../adr/0010-security-baseline.md)):
   - lockfile and `npm ci`
   - Actions pinned to commit SHAs

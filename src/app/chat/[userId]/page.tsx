@@ -3,12 +3,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { latestClosure } from "@/chat/closure";
-import { openConversation } from "@/chat/data";
+import { openConversation, type ChatMessage } from "@/chat/data";
+import { getContactDetails } from "@/contacts/data";
+import { CONTACTS } from "@/contacts/options";
 import { CHAT_REFRESH_SECONDS, MAX_ACTIVE_CHATS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
+import { ShareContact } from "@/components/chat/share-contact";
 import { LiveRefresh } from "@/components/chat/live-refresh";
 import { liveChannel } from "@/realtime/server";
 import { ScrollToLatest } from "@/components/chat/scroll-to-latest";
@@ -36,6 +39,7 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
   const convo = await openConversation({ id: user.id, email: user.email }, userId);
   if (!convo) return <ChatUnavailable closure={await latestClosure(user.id, userId)} />;
   const { other, messages, suggestions, turn } = convo;
+  const contacts = messages.length > 0 ? await getContactDetails(user.id) : [];
   const name = other.firstName;
 
   // Busy notes sit in the timeline next to the messages, in time order.
@@ -126,6 +130,16 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
               name={other.firstName}
               isOpener={messages.length === 0}
               suggestions={suggestions}
+              share={
+                messages.length > 0 && (
+                  <ShareContact
+                    otherId={other.userId}
+                    name={other.firstName}
+                    allowed={convo.canShareContact}
+                    contacts={contacts}
+                  />
+                )
+              }
             />
           )}
         </>
@@ -171,7 +185,11 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
             >
               <MessageBubble
                 id={item.message.id}
-                body={item.message.body}
+                body={
+                  item.message.contact
+                    ? CONTACTS[item.message.contact.kind].show(item.message.contact.value)
+                    : item.message.body
+                }
                 mine={item.message.mine}
                 otherId={other.userId}
                 className={`text-body-m rounded-2xl px-3.5 py-2 break-words whitespace-pre-wrap ${item.message.mine ? "bg-brand text-on-brand rounded-br-md" : "bg-surface text-fg border-border rounded-bl-md border"}`}
@@ -179,7 +197,11 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
                 <span className="sr-only">
                   {item.message.mine ? "You: " : `${other.firstName}: `}
                 </span>
-                {item.message.body}
+                {item.message.contact ? (
+                  <ContactCard contact={item.message.contact} mine={item.message.mine} />
+                ) : (
+                  item.message.body
+                )}
               </MessageBubble>
               <span className="text-caption text-fg-subtle px-1">
                 <ChatTime iso={item.message.createdAt.toISOString()} style="time" />
@@ -191,6 +213,36 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
       <ScrollToLatest count={messages.length} />
       <LiveRefresh seconds={CHAT_REFRESH_SECONDS} channel={liveChannel(user.id)} />
     </ChatShell>
+  );
+}
+
+/**
+ * A shared contact (ADR 0040): which app, the handle or number, and a link that opens it.
+ * The link is built from the checked value, never taken as a URL from anyone.
+ */
+function ContactCard({
+  contact,
+  mine,
+}: {
+  contact: NonNullable<ChatMessage["contact"]>;
+  mine: boolean;
+}) {
+  const info = CONTACTS[contact.kind];
+  const href = info.link(contact.value);
+  return (
+    <span className="flex min-w-44 flex-col gap-1.5 py-1">
+      <span className={`text-caption ${mine ? "opacity-80" : "text-fg-muted"}`}>
+        {mine ? `You shared your ${info.label}` : `Shared their ${info.label}`}
+      </span>
+      <span className="text-base font-semibold">{info.show(contact.value)}</span>
+      <a
+        href={href}
+        {...(href.startsWith("https:") && { target: "_blank", rel: "noopener noreferrer" })}
+        className={`mt-1 rounded-full px-4 py-2 text-center text-sm font-semibold ${mine ? "bg-white/20" : "bg-brand text-on-brand"}`}
+      >
+        {contact.kind === "phone" ? "Call" : `Open ${info.app}`}
+      </a>
+    </span>
   );
 }
 

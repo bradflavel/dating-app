@@ -5,8 +5,9 @@ import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
 import { ClosureError, closePolitely, dismissClosureNotice, markBusy } from "./closure";
-import { InvalidMessageError, NotMatchedError, sendMessage } from "./data";
+import { InvalidMessageError, NotMatchedError, sendMessage, type MessageInput } from "./data";
 import { MAX_MESSAGE_LENGTH, MESSAGES_PER_MINUTE } from "./options";
+import { CONTACT_KINDS } from "@/contacts/options";
 
 export type SendResult = { error?: string };
 
@@ -17,14 +18,33 @@ const input = z.object({
 });
 
 export async function send(otherId: string, body: string): Promise<SendResult> {
-  const user = await requireUser();
   const parsed = input.safeParse({ otherId, body });
   if (!parsed.success) return { error: "That message couldn't be sent." };
+  return deliver(parsed.data.otherId, parsed.data.body);
+}
+
+const shareInput = z.object({
+  otherId: z.string().min(1).max(100),
+  kind: z.enum(CONTACT_KINDS),
+});
+
+/**
+ * Shares one of your saved contact details as a card (ADR 0040). Only the app is sent
+ * from the browser; the handle or number comes from what you saved.
+ */
+export async function shareContact(otherId: string, kind: string): Promise<SendResult> {
+  const parsed = shareInput.safeParse({ otherId, kind });
+  if (!parsed.success) return { error: "That couldn't be shared." };
+  return deliver(parsed.data.otherId, { contact: parsed.data.kind });
+}
+
+async function deliver(otherId: string, message: MessageInput): Promise<SendResult> {
+  const user = await requireUser();
   const limit = await consumeRateLimit(`messages:${user.id}`, MESSAGES_PER_MINUTE, 60);
   if (!limit.allowed)
     return { error: "You're sending messages very quickly. Try again in a minute." };
   try {
-    await sendMessage({ id: user.id, email: user.email }, parsed.data.otherId, parsed.data.body);
+    await sendMessage({ id: user.id, email: user.email }, otherId, message);
   } catch (error) {
     if (error instanceof InvalidMessageError || error instanceof NotMatchedError) {
       return { error: error.message };
