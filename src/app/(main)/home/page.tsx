@@ -11,6 +11,7 @@ import { getFilters } from "@/discovery/data";
 import { isDemoTester } from "@/discovery/testers";
 import { isModerator } from "@/moderation/moderators";
 import { getSubscription, hasPremium } from "@/premium/data";
+import { getTravel } from "@/premium/travel";
 import { vapidPublicKey } from "@/push/server";
 import { listPhotos } from "@/photos/data";
 import { MAX_PHOTOS } from "@/photos/limits";
@@ -45,12 +46,13 @@ async function Account() {
   const next = await nextOnboardingStep(user.id);
   if (next) redirect(`/onboarding/${next}`);
 
-  const [profile, photos, premium, subscription, filters] = await Promise.all([
+  const [profile, photos, premium, subscription, filters, travel] = await Promise.all([
     getProfile(user.id),
     listPhotos(user.id),
     hasPremium(user.id),
     getSubscription(user.id),
     getFilters(user.id),
+    getTravel(user.id),
   ]);
   if (!profile) redirect("/onboarding/about");
   const prefs = filters?.preferences;
@@ -157,7 +159,11 @@ async function Account() {
           detail={String(profile.interestIds.length)}
         />
         <Row href="/onboarding/lifestyle" label="Lifestyle & values" />
-        <Row href="/onboarding/location" label="Location" />
+        <Row
+          href="/location"
+          label="Location"
+          detail={travel.active && travel.place ? `Visiting ${travel.place.label}` : undefined}
+        />
         <Row
           href="/preferences"
           label="Who you're open to"

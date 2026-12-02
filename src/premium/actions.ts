@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { billingConfigured, billingEnv } from "@/env";
 import { consumeRateLimit } from "@/rate-limit";
-import { getSubscription } from "./data";
+import { getSubscription, hasPremium } from "./data";
 import { appOrigin } from "./origin";
 import { billingApi } from "./stripe";
 import { billingEnvironment } from "./sync";
@@ -16,7 +16,9 @@ import {
   setAlerts,
   useSavedSearch,
 } from "./searches";
+import { PlaceSearchError, searchPlaces, type Place } from "./places";
 import { startTravel, stopTravel, TravelError } from "./travel";
+import { locationChangeAllowed } from "@/profile/location-limit";
 import { FilterNotAllowedError } from "@/discovery/filters";
 
 /**
@@ -82,8 +84,6 @@ export async function manageSubscription(): Promise<BillingResult> {
   redirect(url);
 }
 
-const cityKey = z.string().min(1).max(50);
-
 /** Travel and saved-search changes, per person per hour. Plenty for real use. */
 const PREMIUM_CHANGES_PER_HOUR = 60;
 
@@ -94,18 +94,57 @@ async function tooManyChanges(userId: string): Promise<boolean> {
 
 const slowDown = { error: "That's a lot of changes. Try again in a while." };
 
-export async function chooseTravelCity(key: string): Promise<BillingResult> {
+const pinSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export type TravelResult = { error?: string; label?: string };
+
+/**
+ * Travel to where the pin is (ADR 0039), with its own daily limit. `chosenName` is the
+ * place picked from search, which the server checks before using.
+ */
+export async function travelTo(
+  pin: { lat: number; lng: number },
+  chosenName?: string,
+): Promise<TravelResult> {
   const user = await requireUser();
+  const parsed = pinSchema.safeParse(pin);
+  const name = typeof chosenName === "string" ? chosenName.slice(0, 80) : undefined;
+  if (!parsed.success) return { error: "Drop the pin somewhere on the map." };
   if (await tooManyChanges(user.id)) return slowDown;
-  if (!cityKey.safeParse(key).success) return { error: "Choose a city from the list." };
+  // Checked before spending the day's location budget; startTravel checks again.
+  if (!(await hasPremium(user.id))) return { error: "Travel mode comes with Premium." };
+  if (!(await locationChangeAllowed(user.id, "travel"))) {
+    return { error: "You've moved your travel pin a lot today. Try again tomorrow." };
+  }
   try {
-    await startTravel(user.id, key);
+    const place = await startTravel(user.id, parsed.data, name);
+    refresh();
+    return { label: place.label };
   } catch (error) {
     if (error instanceof TravelError) return { error: error.message };
     throw error;
   }
-  refresh();
-  return {};
+}
+
+export type PlaceSearchResult = { error?: string; places?: Place[] };
+
+/** Finds places for the travel map. Searches go through this server, never the browser. */
+export async function findTravelPlaces(query: string): Promise<PlaceSearchResult> {
+  const user = await requireUser();
+  if (typeof query !== "string" || query.length > 200) return { places: [] };
+  // Lookups, not searches: typing with pauses can send several. Enough for normal typing,
+  // and a brake on anyone scripting it.
+  const limit = await consumeRateLimit(`place-search:${user.id}`, 200, 3600);
+  if (!limit.allowed) return { error: "That's a lot of searching. Try again in a while." };
+  try {
+    return { places: await searchPlaces(query) };
+  } catch (error) {
+    if (error instanceof PlaceSearchError) return { error: error.message };
+    throw error;
+  }
 }
 
 export async function endTravel(): Promise<BillingResult> {

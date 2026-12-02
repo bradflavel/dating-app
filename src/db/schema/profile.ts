@@ -94,8 +94,9 @@ export const profiles = pgTable(
     location: geometry({ type: "point", mode: "xy", srid: 4326 }),
     locationUpdatedAt: timestamp({ withTimezone: true }),
     /**
-     * Travel mode (Premium, ADR 0029): a city from src/premium/cities.ts and its centre.
-     * Used instead of `location` while the person has Premium; ignored once it lapses.
+     * Travel mode (Premium, ADR 0029, ADR 0039): the place's name, looked up on the server,
+     * and a point snapped to a ~5 km grid. Used instead of `location` while the person has
+     * Premium; ignored once it lapses.
      */
     travelCity: text(),
     travelLocation: geometry({ type: "point", mode: "xy", srid: 4326 }),

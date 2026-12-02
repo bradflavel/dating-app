@@ -15,11 +15,14 @@ describe("Content Security Policy (ADR 0034)", () => {
     expect(cspDirectives(true)["script-src"]).toContain("'unsafe-eval'");
   });
 
-  it("keeps connections, images and fonts to this site (plus Ably for real-time)", () => {
+  it("keeps connections, images and fonts to this site (plus Ably and map images)", () => {
     expect(policy["default-src"]).toEqual(["'self'"]);
     expect(policy["connect-src"][0]).toBe("'self'");
     expect(policy["connect-src"].slice(1).every((h) => /ably/.test(h))).toBe(true);
-    expect(policy["img-src"]).toEqual(["'self'", "blob:", "data:"]);
+    expect(policy["img-src"]).toEqual(["'self'", "blob:", "data:", "https://api.maptiler.com"]);
+    // MapTiler only ever sends images: scripts and connections stay on this site.
+    expect(policy["script-src"].join(" ")).not.toMatch(/maptiler/);
+    expect(policy["connect-src"].join(" ")).not.toMatch(/maptiler/);
     expect(policy["font-src"]).toEqual(["'self'"]);
   });
 

@@ -83,12 +83,13 @@ In production, Discover's data takes 16–190 ms per load. Testers can add the s
 | Auth       | Better Auth with Google sign-in                                                      |
 | Photos     | Vercel Blob (private), processed on the server with sharp                            |
 | Real time  | Ably (signals only, never message content) and web push                              |
+| Maps       | Leaflet with MapTiler map images and place search (travel mode)                      |
 | Payments   | Stripe Checkout and billing portal (test mode)                                       |
 | Tests / CI | Vitest, GitHub Actions, Dependabot                                                   |
 
 ## Documentation
 
-- [Decision records](docs/adr/README.md): why things are the way they are, 38 so far
+- [Decision records](docs/adr/README.md): why things are the way they are, 39 so far
 - [Roadmap](docs/roadmap.md): phases, what's done, known follow-ups
 - [Design](docs/design.md): the Figma design system and screens
 - [Security](docs/security/) and [performance](docs/performance/) write-ups

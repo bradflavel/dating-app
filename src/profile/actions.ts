@@ -1,7 +1,9 @@
 "use server";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/session";
 import { consumeRateLimit } from "@/rate-limit";
+import { locationChangeAllowed } from "./location-limit";
 import {
   BirthdateLockedError,
   nextOnboardingStep,
@@ -43,19 +45,17 @@ const number = (fd: FormData, key: string) => {
 };
 
 /**
- * Profile edits are limited (ADR 0031). Location most of all: moving it again and again
- * is how someone would try to measure where another person lives. Real people move a few
- * times a day at most.
+ * Profile edits are limited (ADR 0031). Location most of all, with its own daily budget
+ * shared with travel mode (src/profile/location-limit.ts).
  */
 const PROFILE_EDITS_PER_HOUR = 30;
-const LOCATION_CHANGES_PER_DAY = 6;
 
 async function tooMany(userId: string, what: "profile" | "location"): Promise<FormState | null> {
-  const result =
+  const allowed =
     what === "location"
-      ? await consumeRateLimit(`location:${userId}`, LOCATION_CHANGES_PER_DAY, 86_400)
-      : await consumeRateLimit(`profile:${userId}`, PROFILE_EDITS_PER_HOUR, 3600);
-  if (result.allowed) return null;
+      ? await locationChangeAllowed(userId, "home")
+      : (await consumeRateLimit(`profile:${userId}`, PROFILE_EDITS_PER_HOUR, 3600)).allowed;
+  if (allowed) return null;
   return what === "location"
     ? { errors: { location: "You've updated your location a lot today. Try again tomorrow." } }
     : { errors: { form: "You've made a lot of changes recently. Try again later." } };
@@ -140,5 +140,10 @@ export async function submitLocation(_: FormState, fd: FormData): Promise<FormSt
   const slow = await tooMany(user.id, "location");
   if (slow) return slow;
   await saveLocation(user.id, parsed.data);
+  // From the Location page, stay there; during sign-up, go on to the next step.
+  if (fd.get("stay") === "1") {
+    refresh();
+    return {};
+  }
   return goToNextStep(user.id);
 }

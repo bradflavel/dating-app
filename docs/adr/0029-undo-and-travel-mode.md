@@ -1,6 +1,6 @@
 # 0029. Premium: undo a pass and travel mode
 
-- **Status:** Accepted
+- **Status:** Accepted, amended by [0039](0039-travel-map.md)
 - **Date:** 2026-11-26
 
 ## Context

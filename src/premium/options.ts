@@ -10,7 +10,7 @@ export const PREMIUM_FEATURES = [
   },
   { label: "See who likes you", detail: "And like them back straight away.", href: "/likes" },
   { label: "Undo a pass", detail: "Changed your mind? Bring them back.", href: null },
-  { label: "Travel mode", detail: "Search another city before you visit.", href: "/travel" },
+  { label: "Travel mode", detail: "Search another city before you visit.", href: "/location" },
   {
     label: "Saved searches with alerts",
     detail: "Switch between searches in one tap, and hear when new people fit.",
