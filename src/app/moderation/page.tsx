@@ -96,6 +96,7 @@ async function Queue() {
 
 function ReportCard({ report: r }: { report: QueueItem }) {
   const name = r.profile.firstName;
+  const flagged = r.messageId ? r.messages.find((m) => m.messageId === r.messageId) : undefined;
   return (
     <article className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -148,6 +149,15 @@ function ReportCard({ report: r }: { report: QueueItem }) {
         )}
       </div>
 
+      {flagged && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-label-s text-fg-muted font-semibold">Reported message</p>
+          <blockquote className="bg-danger-subtle text-body-m text-fg rounded-lg p-3 whitespace-pre-wrap">
+            {flagged.body}
+          </blockquote>
+        </div>
+      )}
+
       <div className="flex flex-col gap-2">
         <p className="text-label-s text-fg-muted font-semibold">
           Chat copy ({r.messages.length} messages)
@@ -157,7 +167,10 @@ function ReportCard({ report: r }: { report: QueueItem }) {
         ) : (
           <ol className="bg-subtle flex max-h-80 flex-col gap-1.5 overflow-y-auto rounded-lg p-3">
             {r.messages.map((m) => (
-              <li key={m.messageId} className="text-body-s text-fg">
+              <li
+                key={m.messageId}
+                className={`text-body-s text-fg ${m.messageId === r.messageId ? "bg-danger-subtle -mx-1 rounded px-1" : ""}`}
+              >
                 <span className={m.fromReported ? "text-fg-danger font-semibold" : "font-semibold"}>
                   {m.fromReported ? name : "Reporter"}:
                 </span>{" "}

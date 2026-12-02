@@ -152,7 +152,12 @@ export async function unmatchPerson(viewer: Viewer, otherId: string): Promise<vo
   await notifyQuietly([viewer.id, otherId]);
 }
 
-export type ReportInput = { reason: ReportReason; details: string };
+export type ReportInput = {
+  reason: ReportReason;
+  details: string;
+  /** A message from the reported person, picked from the chat. */
+  messageId?: string;
+};
 
 /** Checks a report's details. Returns an error message, or null if it's fine. */
 export function reportProblem(input: ReportInput): string | null {
@@ -219,6 +224,11 @@ export async function reportPerson(
     if (people.length !== 2) throw unavailable();
     const profile = await snapshotProfile(tx, otherId);
     if (!profile) throw unavailable();
+    // A picked message must be one the reported person sent in this chat.
+    const flagged = input.messageId
+      ? await theirMessage(tx, viewer.id, otherId, input.messageId)
+      : null;
+    if (input.messageId && !flagged) throw new SafetyError("That message can't be reported.");
 
     const [report] = await tx
       .insert(reports)
@@ -228,6 +238,7 @@ export async function reportPerson(
         reason: input.reason,
         details: withoutInvisible(input.details).trim(),
         profile,
+        messageId: flagged?.id ?? null,
       })
       .onConflictDoNothing()
       .returning({ id: reports.id });
@@ -244,6 +255,8 @@ export async function reportPerson(
         .where(samePair(viewer.id, otherId))
         .orderBy(desc(messages.createdAt))
         .limit(REPORT_MESSAGES_KEPT);
+      // The picked message is always kept, even if it's older than the recent ones.
+      if (flagged && !recent.some((m) => m.id === flagged.id)) recent.push(flagged);
       if (recent.length > 0) {
         await tx.insert(reportMessages).values(
           recent.map((m) => ({
@@ -259,6 +272,35 @@ export async function reportPerson(
     await blockIn(tx, viewer.id, otherId);
   });
   await notifyQuietly([viewer.id, otherId]);
+}
+
+/** A message `otherId` sent in their chat with `viewerId`, or null. */
+async function theirMessage(
+  db: Tx | ReturnType<typeof getDb>,
+  viewerId: string,
+  otherId: string,
+  id: string,
+) {
+  const [row] = await db
+    .select({
+      id: messages.id,
+      senderId: messages.senderId,
+      body: messages.body,
+      createdAt: messages.createdAt,
+    })
+    .from(messages)
+    .where(and(eq(messages.id, id), samePair(viewerId, otherId), eq(messages.senderId, otherId)));
+  return row ?? null;
+}
+
+/**
+ * A message to show on the report form: one the other person sent the viewer, if the
+ * viewer may report them.
+ */
+export async function reportableMessage(viewer: Viewer, otherId: string, messageId: string) {
+  if (!(await canActOn(viewer, otherId))) return null;
+  const row = await theirMessage(getDb(), viewer.id, otherId, messageId);
+  return row ? { id: row.id, body: row.body, sentAt: row.createdAt } : null;
 }
 
 /** The first name of someone the viewer may act on, for the report form. */

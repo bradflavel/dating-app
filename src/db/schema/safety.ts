@@ -67,6 +67,8 @@ export const reports = pgTable(
     reason: reportReasonEnum().notNull(),
     details: text().notNull().default(""),
     profile: jsonb().$type<ReportedProfile>().notNull(),
+    /** The message the reporter pointed to, if they reported one from the chat. */
+    messageId: uuid(),
     status: reportStatusEnum().notNull().default("open"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp({ withTimezone: true }),

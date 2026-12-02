@@ -25,6 +25,12 @@ function createDb() {
     connectionTimeoutMillis: 15_000,
   });
   attachDatabasePool(pool);
+  // A connection cut while idle (Neon closing it, or a test database being dropped) is
+  // reported here. Without a listener, node-postgres treats it as an uncaught error. The
+  // pool simply makes a new connection next time.
+  pool.on("error", (error: Error & { code?: string }) => {
+    console.error("Idle database connection closed", { code: error.code ?? error.name });
+  });
   return { db: drizzle({ client: pool, schema, casing: "snake_case" }), pool };
 }
 

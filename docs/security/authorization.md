@@ -61,6 +61,7 @@ Alex is the viewer in the integration test. What Alex can do with each kind of p
 
 **Related rules, tested elsewhere:**
 
+- A report can point to one message, but only one the reported person sent you. `theirMessage` checks the sender and the pair on the server, so a report can't quote your own messages or someone else's chat. Tested in `safety/data.integration.test.ts`: "reports one message from the chat, and only one the other person sent".
 - Hidden religion and politics are never matched ([ADR 0031](../adr/0031-privacy-hardening-after-review.md)). Tested in `filters.integration.test.ts`.
 - Closing a chat politely and "I'm busy" refuse suspended matches. Tested in `notify.integration.test.ts`.
 

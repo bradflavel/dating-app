@@ -6,6 +6,7 @@ import { latestClosure } from "@/chat/closure";
 import { openConversation } from "@/chat/data";
 import { CHAT_REFRESH_SECONDS, MAX_ACTIVE_CHATS } from "@/chat/options";
 import { ChatTime } from "@/components/chat/chat-time";
+import { MessageBubble } from "@/components/chat/message-bubble";
 import { ChatShell } from "@/components/chat/chat-shell";
 import { Composer } from "@/components/chat/composer";
 import { LiveRefresh } from "@/components/chat/live-refresh";
@@ -168,14 +169,18 @@ async function Chat({ params }: { params: PageProps<"/chat/[userId]">["params"] 
               key={item.message.id}
               className={`flex max-w-[80%] flex-col gap-0.5 ${item.message.mine ? "items-end self-end" : "items-start self-start"}`}
             >
-              <p
+              <MessageBubble
+                id={item.message.id}
+                body={item.message.body}
+                mine={item.message.mine}
+                otherId={other.userId}
                 className={`text-body-m rounded-2xl px-3.5 py-2 break-words whitespace-pre-wrap ${item.message.mine ? "bg-brand text-on-brand rounded-br-md" : "bg-surface text-fg border-border rounded-bl-md border"}`}
               >
                 <span className="sr-only">
                   {item.message.mine ? "You: " : `${other.firstName}: `}
                 </span>
                 {item.message.body}
-              </p>
+              </MessageBubble>
               <span className="text-caption text-fg-subtle px-1">
                 <ChatTime iso={item.message.createdAt.toISOString()} style="time" />
               </span>

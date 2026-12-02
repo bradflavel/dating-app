@@ -29,6 +29,7 @@ export async function listOpenReports() {
       reason: reports.reason,
       details: reports.details,
       profile: reports.profile,
+      messageId: reports.messageId,
       createdAt: reports.createdAt,
       reporterName: profiles.firstName,
       openAboutThem: sql<number>`(select count(*)::int from ${reports} r2
