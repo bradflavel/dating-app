@@ -45,6 +45,11 @@ export default function Privacy() {
             point snapped to about 5 km and the name of the place, until you go home.
           </li>
           <li>
+            <strong>Contact details,</strong> only if you save them: handles for apps like Instagram
+            or WhatsApp, and a phone number. They&rsquo;re never on your profile. Someone only gets
+            one when you share it in a chat.
+          </li>
+          <li>
             <strong>Photos,</strong> re-encoded on upload, which removes hidden data such as GPS
             coordinates.
           </li>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useScrollToLatest, useShowSending } from "./chat-shell";
 import { send } from "@/chat/actions";
 import { MAX_MESSAGE_LENGTH, MIN_OPENER_LENGTH } from "@/chat/options";
@@ -14,11 +14,14 @@ export function Composer({
   name,
   isOpener,
   suggestions,
+  share,
 }: {
   otherId: string;
   name: string;
   isOpener: boolean;
   suggestions: string[];
+  /** The contact sharing button, once there's a chat (ADR 0040). */
+  share?: ReactNode;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export function Composer({
   }
 
   return (
-    <div className="bg-canvas border-border flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="bg-canvas border-border relative flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {isOpener && suggestions.length === 0 && text.length === 0 && (
         <p className="text-caption text-fg-subtle">
           You&rsquo;ve used all the ideas recently. Write something of your own about {name}&rsquo;s
@@ -93,6 +96,7 @@ export function Composer({
         }}
         className="flex items-end gap-2"
       >
+        {share}
         <label className="sr-only" htmlFor="message">
           Message {name}
         </label>

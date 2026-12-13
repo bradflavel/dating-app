@@ -15,7 +15,10 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { CONTACT_KINDS } from "@/contacts/options";
 import { profiles } from "./profile";
+
+export const contactKindEnum = pgEnum("contact_kind", CONTACT_KINDS);
 
 const person = () =>
   text()
@@ -33,6 +36,13 @@ export const messages = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     /** When the recipient first saw it. */
     readAt: timestamp({ withTimezone: true }),
+    /**
+     * A shared contact card (ADR 0040): which app and the handle or number, copied from the
+     * sender's saved details when sent. The body holds the same as text ("Instagram:
+     * @name"), for previews, copies and reports.
+     */
+    contactKind: contactKindEnum(),
+    contactValue: text(),
   },
   (t) => [
     index("messages_pair_time_idx").on(t.userA, t.userB, t.createdAt),
@@ -40,6 +50,28 @@ export const messages = pgTable(
     check("messages_ordered_pair", sql`${t.userA} < ${t.userB}`),
     check("messages_sender_in_pair", sql`${t.senderId} in (${t.userA}, ${t.userB})`),
     check("messages_body_length", sql`char_length(${t.body}) between 1 and 2000`),
+    check(
+      "messages_contact_complete",
+      sql`(${t.contactKind} is null) = (${t.contactValue} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Contact details someone has saved to share in chats (ADR 0040): one per app. Never shown
+ * on a profile; only their owner reads them, to send one as a card.
+ */
+export const contactDetails = pgTable(
+  "contact_details",
+  {
+    userId: person(),
+    kind: contactKindEnum().notNull(),
+    value: text().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind] }),
+    check("contact_details_value_length", sql`char_length(${t.value}) between 1 and 64`),
   ],
 );
 

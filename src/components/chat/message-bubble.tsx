@@ -96,6 +96,8 @@ export function MessageBubble({
           openMenu();
         }}
         onKeyDown={(e) => {
+          // Keys on a link inside the bubble (a shared contact's) belong to the link.
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " " || e.key === "ContextMenu") {
             e.preventDefault();
             setOpen(true);
