@@ -17,10 +17,10 @@ afterEach(() => {
 
 describe("snapToGrid", () => {
   it("lands every pin on the ~5 km grid", () => {
-    expect(snapToGrid(10.4123, 125.1987)).toEqual({ lat: 10.4, lng: 125.2 });
+    expect(snapToGrid(-43.8037, 172.9682)).toEqual({ lat: -43.8, lng: 172.95 });
     expect(snapToGrid(-33.8688, 151.2093)).toEqual({ lat: -33.85, lng: 151.2 });
     // Nearby pins land on the same point, so nudging a pin tells nobody anything new.
-    expect(snapToGrid(10.39, 125.21)).toEqual(snapToGrid(10.41, 125.19));
+    expect(snapToGrid(-43.79, 172.96)).toEqual(snapToGrid(-43.81, 172.94));
   });
 
   it("keeps points on the map", () => {
@@ -35,21 +35,21 @@ describe("searchPlaces", () => {
     setPlaceLookupForTests(async () => ({
       features: [
         {
-          text: "Hinunangan‮",
-          place_name: "Hinunangan, Southern Leyte, Philippines",
+          text: "Akaroa‮",
+          place_name: "Akaroa, Canterbury, New Zealand",
           place_type: ["municipality"],
-          center: [125.198, 10.395],
+          center: [172.968, -43.804],
         },
         { text: "Main St", place_name: "Main St", place_type: ["road"], center: [1, 2] },
         { text: "Cafe", place_name: "Cafe", place_type: ["poi"], center: [1, 2] },
       ],
     }));
-    expect(await searchPlaces("Hinunangan")).toEqual([
+    expect(await searchPlaces("Akaroa")).toEqual([
       {
-        label: "Hinunangan",
-        detail: "Hinunangan, Southern Leyte, Philippines",
-        lat: 10.395,
-        lng: 125.198,
+        label: "Akaroa",
+        detail: "Akaroa, Canterbury, New Zealand",
+        lat: -43.804,
+        lng: 172.968,
       },
     ]);
   });
@@ -93,7 +93,7 @@ describe("searchPlaces", () => {
 });
 
 describe("placeName", () => {
-  // Both answers below are what MapTiler returned for pins on the preview.
+  // Shaped like MapTiler's answers for real pins.
   const f = (type: string, text: string) => ({
     text,
     place_name: text,
@@ -104,29 +104,29 @@ describe("placeName", () => {
   it("names a pin after the town or city, not the suburb", async () => {
     setPlaceLookupForTests(async () => ({
       features: [
-        f("address", "Waterworks Road"),
-        f("postal_code", "4059"),
-        f("municipality", "Red Hill"),
-        f("place", "Brisbane"),
-        f("county", "City of Brisbane"),
-        f("region", "Queensland"),
+        f("address", "Brunswick Street"),
+        f("postal_code", "3065"),
+        f("municipality", "Fitzroy"),
+        f("place", "Melbourne"),
+        f("county", "City of Yarra"),
+        f("region", "Victoria"),
         f("country", "Australia"),
       ],
     }));
-    expect(await placeName(-27.45, 152.99)).toBe("Brisbane");
+    expect(await placeName(-37.8, 144.98)).toBe("Melbourne");
   });
 
   it("uses the nearest village where no town is listed", async () => {
     setPlaceLookupForTests(async () => ({
       features: [
-        f("address", "Manalili Street"),
-        f("place", "Lemon"),
-        f("county", "Southern Leyte"),
-        f("region", "Eastern Visayas"),
-        f("country", "Philippines"),
+        f("address", "Main Road"),
+        f("place", "Duvauchelle"),
+        f("county", "Christchurch City"),
+        f("region", "Canterbury"),
+        f("country", "New Zealand"),
       ],
     }));
-    expect(await placeName(10.4, 125.2)).toBe("Lemon");
+    expect(await placeName(-43.8, 172.95)).toBe("Duvauchelle");
   });
 
   it("gives null when there's nowhere to name, or the lookup fails", async () => {
@@ -140,26 +140,26 @@ describe("placeName", () => {
 });
 
 describe("confirmedName", () => {
-  const hinunangan = {
+  const akaroa = {
     features: [
       {
-        text: "Hinunangan",
-        place_name: "Hinunangan, Southern Leyte, Philippines",
+        text: "Akaroa",
+        place_name: "Akaroa, Canterbury, New Zealand",
         place_type: ["municipality"],
-        center: [125.198, 10.395],
+        center: [172.968, -43.804],
       },
     ],
   };
 
   it("keeps a searched place's name when it's really near the pin", async () => {
-    setPlaceLookupForTests(async () => hinunangan);
-    expect(await confirmedName("Hinunangan", { lat: 10.4, lng: 125.2 })).toBe("Hinunangan");
+    setPlaceLookupForTests(async () => akaroa);
+    expect(await confirmedName("Akaroa", { lat: -43.8, lng: 172.95 })).toBe("Akaroa");
   });
 
   it("refuses a name that isn't near the pin, or doesn't exist", async () => {
-    setPlaceLookupForTests(async () => hinunangan);
-    expect(await confirmedName("Hinunangan", { lat: -27.45, lng: 153 })).toBeNull();
+    setPlaceLookupForTests(async () => akaroa);
+    expect(await confirmedName("Akaroa", { lat: -33.85, lng: 151.2 })).toBeNull();
     setPlaceLookupForTests(async () => ({ features: [] }));
-    expect(await confirmedName("Free money, message me", { lat: 10.4, lng: 125.2 })).toBeNull();
+    expect(await confirmedName("Free money, message me", { lat: -43.8, lng: 172.95 })).toBeNull();
   });
 });

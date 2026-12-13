@@ -178,23 +178,30 @@ describe.skipIf(!adminUrl)("undo a pass and travel mode (real Postgres)", () => 
     // Reverse lookups (by point) find only a village; searching by name finds the town.
     setPlaceLookupForTests(async (path) => ({
       features: path.includes(",")
-        ? [{ text: "Lemon", place_name: "Lemon", place_type: ["place"], center: [125.2, 10.4] }]
-        : path === "Hinunangan"
+        ? [
+            {
+              text: "Duvauchelle",
+              place_name: "Duvauchelle",
+              place_type: ["place"],
+              center: [172.95, -43.8],
+            },
+          ]
+        : path === "Akaroa"
           ? [
               {
-                text: "Hinunangan",
-                place_name: "Hinunangan, Philippines",
+                text: "Akaroa",
+                place_name: "Akaroa, New Zealand",
                 place_type: ["municipality"],
-                center: [125.198, 10.395],
+                center: [172.968, -43.804],
               },
             ]
           : [],
     }));
-    const pin = { lat: 10.395, lng: 125.198 };
-    expect((await startTravel(alex.id, pin, "Hinunangan")).label).toBe("Hinunangan");
-    expect((await startTravel(alex.id, pin, "Not a real place")).label).toBe("Lemon");
-    expect((await startTravel(alex.id, { lat: -27.45, lng: 153 }, "Hinunangan")).label).toBe(
-      "Lemon",
+    const pin = { lat: -43.804, lng: 172.968 };
+    expect((await startTravel(alex.id, pin, "Akaroa")).label).toBe("Akaroa");
+    expect((await startTravel(alex.id, pin, "Not a real place")).label).toBe("Duvauchelle");
+    expect((await startTravel(alex.id, { lat: -33.87, lng: 151.21 }, "Akaroa")).label).toBe(
+      "Duvauchelle",
     );
     setPlaceLookupForTests(undefined);
   });

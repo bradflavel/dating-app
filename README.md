@@ -1,5 +1,7 @@
 # Dating App (working title)
 
+[![CI](https://github.com/bradflavel/dating-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bradflavel/dating-app/actions/workflows/ci.yml)
+
 A mobile-first dating web app built around search instead of a hidden ranking, chats that close politely instead of going silent, and privacy as a default rather than a setting.
 
 <p>
@@ -9,7 +11,21 @@ A mobile-first dating web app built around search instead of a hidden ranking, c
   <img src="docs/images/filters.webp" alt="Filters: your search, with your preferences above it" width="200">
 </p>
 
-**This is a portfolio project about engineering judgement, not hand-typed code.** I built it in eight days (22–29 November 2026) by directing an AI coding agent (Claude Code). I made the product and architecture decisions, tested on my phone, and reviewed and merged every change. The agent wrote most of the code. The result: 30+ reviewed pull requests, 37 [decision records](docs/adr/README.md) and 494 tests.
+**This is a portfolio project about engineering judgement, not hand-typed code.** I built it between 22 November and 13 December 2026 by directing an AI coding agent (Claude Code). I made the product and architecture decisions, tested on my phone, and reviewed and merged every change. The agent wrote most of the code.
+
+## Highlights
+
+- **[41 decision records](docs/adr/README.md)**, one for every significant product, architecture and security choice.
+- **562 tests**, 243 of them against a real Postgres + PostGIS database, run by [CI](.github/workflows/ci.yml) on every pull request.
+- **[35 reviewed pull requests](https://github.com/bradflavel/dating-app/pulls?q=is%3Apr+is%3Amerged+-author%3Aapp%2Fdependabot)**, each with a description, CI and a preview deployment with its own database branch.
+- **[Load test](docs/performance/load-test-2026-11.md)** with 20,000 fake people: Discover's median response with 5 people browsing went from 6 s to 0.18 s, and throughput from 8 to about 110 requests/s.
+- **Security work:** a [threat model](docs/security/threat-model.md), a [three-pass security review](docs/security/review-2026-11.md), an [authorization rulebook](docs/security/authorization.md) with tests that fail CI if a page or action forgets to check who's asking, and an enforced [Content Security Policy](docs/adr/0034-content-security-policy.md).
+
+## Demo
+
+<!-- Screen recording goes here. -->
+
+Sign-ups are closed ([ADR 0041](docs/adr/0041-closed-sign-ups.md)), so the deployed app can't be tried without an account. Demo access is available on request.
 
 ## What's different about it
 
@@ -71,7 +87,7 @@ After the fixes, on the same machine:
 | Discover with 5 people browsing (median) | 6 s          | 0.18 s               |
 | Throughput                               | 8 requests/s | about 110 requests/s |
 
-In production, Discover's data takes 16–190 ms per load. Testers can add the same crowd to a preview to try the app at that size.
+Testers can add the same crowd to a preview to try the app at that size.
 
 ## Stack
 
@@ -80,7 +96,7 @@ In production, Discover's data takes 16–190 ms per load. Testers can add the s
 | App        | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS, installable PWA |
 | Hosting    | Vercel, with a preview per pull request                                              |
 | Database   | Neon Postgres + PostGIS, Drizzle ORM, with a database branch per preview             |
-| Auth       | Better Auth with Google sign-in                                                      |
+| Auth       | Better Auth with Google sign-in, closed to an allowlist                              |
 | Photos     | Vercel Blob (private), processed on the server with sharp                            |
 | Real time  | Ably (signals only, never message content) and web push                              |
 | Maps       | Leaflet with MapTiler map images and place search (travel mode)                      |
@@ -89,7 +105,7 @@ In production, Discover's data takes 16–190 ms per load. Testers can add the s
 
 ## Documentation
 
-- [Decision records](docs/adr/README.md): why things are the way they are, 39 so far
+- [Decision records](docs/adr/README.md): why things are the way they are
 - [Roadmap](docs/roadmap.md): phases, what's done, known follow-ups
 - [Design](docs/design.md): the Figma design system and screens
 - [Security](docs/security/) and [performance](docs/performance/) write-ups
@@ -106,7 +122,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-Fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_SECRET` and the Google client. Set `PHOTO_STORAGE_DIR` to keep photos in a local folder.
+Fill in `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_SECRET` and the Google client. Add your Google email to `SIGNUP_ALLOWED_EMAILS`, or sign-in will refuse to create your account. Set `PHOTO_STORAGE_DIR` to keep photos in a local folder.
 
 ```bash
 npm run db:migrate
@@ -135,7 +151,9 @@ npm run format:check && npm run lint && npm run typecheck && npm test && npm run
 - Premium
 - hardening: security review, account deletion, authorization tests, CSP, load test
 
-The app is deployed but not open to sign-ups. Before anyone else joins, I'd add:
+**Phase 8, polish, is in progress:** a bio, more gender options, a welcome screen with draft Terms and Privacy, travel mode with a map, chat tools and contact sharing are done. Magic-link sign-in hasn't started.
+
+The app is deployed, but sign-ups are closed: only emails on an allowlist can create an account, and existing accounts sign in as normal ([ADR 0041](docs/adr/0041-closed-sign-ups.md)). Before opening sign-ups, I'd add:
 
 - preview databases that don't copy production data
 - bot protection on sign-up
@@ -144,3 +162,7 @@ The app is deployed but not open to sign-ups. Before anyone else joins, I'd add:
 - reviewed Terms and Privacy pages, with a contact address (drafts are in the app)
 
 All of these are listed in the [threat model](docs/security/threat-model.md#residual-risks-i-accept-for-now) and the [roadmap](docs/roadmap.md).
+
+## Licence
+
+[MIT](LICENSE)

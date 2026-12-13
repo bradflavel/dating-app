@@ -4,12 +4,7 @@ import { getDb, type Tx } from "@/db/client";
 import { busyExtensions, closures, likes, matches, messages, passes, profiles } from "@/db/schema";
 import { notifyClosure, notifyQuietly } from "@/notify/events";
 import { blockedBetween, suspended } from "@/safety/sql";
-import {
-  BUSY_EXTENSION_DAYS,
-  CLOSE_AFTER_DAYS,
-  CLOSING_MESSAGES,
-  MAX_ACTIVE_CHATS,
-} from "./options";
+import { BUSY_EXTENSION_DAYS, CLOSE_AFTER_DAYS, CLOSING_MESSAGES } from "./options";
 
 /**
  * Closure instead of ghosting (ADR 0014, ADR 0025). The rules, all enforced here:
@@ -234,14 +229,6 @@ export async function countActiveChats(
       ),
     );
   return count;
-}
-
-export async function assertCanStartChat(tx: Tx, userId: string): Promise<void> {
-  if ((await countActiveChats(tx, userId)) >= MAX_ACTIVE_CHATS) {
-    throw new ClosureError(
-      `You have ${MAX_ACTIVE_CHATS} chats going. Close one politely to start a new one.`,
-    );
-  }
 }
 
 export type ClosureNotice = {

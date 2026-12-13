@@ -9,8 +9,6 @@ import { CONTACT_KINDS, CONTACTS, type ContactKind, type SavedContact } from "./
  * page, and when they share one in a chat. Never part of a profile.
  */
 
-export class ContactError extends Error {}
-
 /** Someone's saved details, in the fixed app order. */
 export async function getContactDetails(userId: string): Promise<SavedContact[]> {
   const rows = await getDb()
