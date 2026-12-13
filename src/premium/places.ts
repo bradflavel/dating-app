@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { withoutInvisible } from "@/text/clean";
 
-export { snapToGrid, TRAVEL_GRID } from "./travel-grid";
+export { snapToGrid } from "./travel-grid";
 
 /**
  * Places for travel mode (ADR 0039), looked up with MapTiler's geocoding from the server,
