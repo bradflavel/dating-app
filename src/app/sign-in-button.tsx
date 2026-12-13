@@ -6,6 +6,8 @@ import { authClient } from "@/auth/client";
 const SIGN_IN_ERRORS: Record<string, string> = {
   ACCOUNT_SUSPENDED:
     "This account has been suspended after a report. If you think that's a mistake, contact support.",
+  SIGNUPS_CLOSED:
+    "Sign-ups aren't open yet, so only existing accounts can sign in. If you have one, use the same Google account.",
 };
 
 export function SignInButton({ failure }: { failure?: string }) {

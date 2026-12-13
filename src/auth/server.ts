@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import * as schema from "@/db/schema";
 import { authEnv } from "@/env";
 import { isSuspended } from "@/moderation/data";
+import { signupAllowed } from "./signups";
 import { resolveAuthUrls } from "./urls";
 
 /**
@@ -40,6 +41,20 @@ function createAuth() {
     // existing sessions, so this is the only check needed. Google sign-in sends them back
     // to the welcome page with ?error=ACCOUNT_SUSPENDED.
     databaseHooks: {
+      // Sign-ups are closed (ADR 0041): only allowlisted emails can create an account.
+      // Existing accounts never reach this hook, so they keep signing in as normal.
+      user: {
+        create: {
+          async before(user) {
+            if (!signupAllowed(user.email)) {
+              throw new APIError("FORBIDDEN", {
+                code: "SIGNUPS_CLOSED",
+                message: "Sign-ups are closed.",
+              });
+            }
+          },
+        },
+      },
       session: {
         create: {
           async before(session) {

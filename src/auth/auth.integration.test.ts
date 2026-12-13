@@ -17,6 +17,7 @@ const ENV_KEYS = [
   "BETTER_AUTH_URL",
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
+  "SIGNUP_ALLOWED_EMAILS",
 ] as const;
 
 /**
@@ -37,6 +38,7 @@ describe.skipIf(!adminUrl)("auth (real Postgres)", () => {
       BETTER_AUTH_URL: BASE,
       GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
       GOOGLE_CLIENT_SECRET: "test-google-secret",
+      SIGNUP_ALLOWED_EMAILS: "",
     });
     resetServerEnvForTests();
     resetAuthForTests();
@@ -118,17 +120,61 @@ describe.skipIf(!adminUrl)("auth (real Postgres)", () => {
     expect((await startGoogleSignIn("203.0.113.4")).status).toBe(200);
   });
 
+  // Better Auth runs the user.create hook for every new account, whichever way it's made.
+  const createUser = async (email: string) =>
+    (await getAuth().$context).internalAdapter.createUser(
+      { name: "Alex Example", email, emailVerified: true },
+      { method: "admin" }, // provisioned directly by the test, not via a sign-in flow
+    );
+  const userCount = async (email: string) => {
+    const { rows } = await getDb().execute(
+      sql`select count(*)::int as n from users where email = ${email}`,
+    );
+    return rows[0];
+  };
+
+  describe("closed sign-ups (ADR 0041)", () => {
+    it("refuses new accounts when nobody is allowlisted", async () => {
+      process.env.SIGNUP_ALLOWED_EMAILS = "";
+      const email = `new-${crypto.randomUUID()}@example.com`;
+      await expect(createUser(email)).rejects.toMatchObject({
+        body: { code: "SIGNUPS_CLOSED" },
+      });
+      expect(await userCount(email)).toEqual({ n: 0 });
+    });
+
+    it("refuses emails that aren't on the list", async () => {
+      process.env.SIGNUP_ALLOWED_EMAILS = "friend@example.com";
+      const email = "stranger@example.com";
+      await expect(createUser(email)).rejects.toMatchObject({
+        body: { code: "SIGNUPS_CLOSED" },
+      });
+      expect(await userCount(email)).toEqual({ n: 0 });
+    });
+
+    it("lets listed emails create an account, ignoring case", async () => {
+      process.env.SIGNUP_ALLOWED_EMAILS = "someone@example.com, Friend@Example.com";
+      const user = await createUser("friend@example.com");
+      expect(user.email).toBe("friend@example.com");
+    });
+
+    it("keeps letting existing accounts sign in after they're taken off the list", async () => {
+      const email = `existing-${crypto.randomUUID()}@example.com`;
+      process.env.SIGNUP_ALLOWED_EMAILS = email;
+      const user = await createUser(email);
+      process.env.SIGNUP_ALLOWED_EMAILS = "";
+      const ctx = await getAuth().$context;
+      const session = await ctx.internalAdapter.createSession(user.id);
+      expect(session.userId).toBe(user.id);
+    });
+  });
+
   describe("sessions", () => {
     async function signedInCookie() {
+      const email = `alex-${crypto.randomUUID()}@example.com`;
+      process.env.SIGNUP_ALLOWED_EMAILS = email;
+      const user = await createUser(email);
       const ctx = await getAuth().$context;
-      const user = await ctx.internalAdapter.createUser(
-        {
-          name: "Alex Example",
-          email: `alex-${crypto.randomUUID()}@example.com`,
-          emailVerified: true,
-        },
-        { method: "admin" }, // provisioned directly by the test, not via a sign-in flow
-      );
       const session = await ctx.internalAdapter.createSession(user.id);
       const cookie = await serializeSignedCookie(
         ctx.authCookies.sessionToken.name,
