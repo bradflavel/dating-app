@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveAuthUrls } from "./urls";
 
-const PROD = "dating-app-seven-teal.vercel.app";
+const PROD = "dating-app-example.vercel.app";
 
 describe("resolveAuthUrls", () => {
   it("uses the production domain in production", () => {
