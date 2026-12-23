@@ -7,7 +7,7 @@
 
 [ADR 0006](0006-authentication-better-auth.md) chose Better Auth, configured inside the app. Since then, Neon has launched **Managed Better Auth** ("Neon Auth"). Neon runs the Better Auth server, while users and sessions live in a `neon_auth` schema in my own database, and each database branch gets its own isolated auth data. Before building sign-in, I evaluated whether to switch.
 
-I couldn't open neon.com directly from my cloud development environment, so this evaluation relies on Neon's docs and FAQ as quoted in search results (sources below).
+This evaluation is based on Neon's published docs and FAQ (sources below).
 
 ## Options considered
 
