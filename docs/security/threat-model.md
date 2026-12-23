@@ -1,6 +1,6 @@
 # Threat model
 
-- **Last reviewed:** 2026-11-29 (Phase 7d)
+- **Last reviewed:** 2026-12-13 (before making the repository public)
 - **Scope:** the deployed web app (Next.js on Vercel), its database (Neon Postgres + PostGIS), photo storage (Vercel Blob), and the services it calls (Google sign-in, Stripe, Ably, web push services).
 
 A dating app holds some of the most sensitive data people share online: who they are attracted to, where they live, what they look like, private messages and, optionally, religion and politics. Being outed, located or harassed is a realistic harm, not a theoretical one. This document lists what I'm protecting, from whom, how, and what risk remains. Each defence links to the decision record behind it.
@@ -54,6 +54,7 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 ### Spoofing (pretending to be someone else)
 
 - **Session theft or forgery:** sessions are signed, HTTP-only, secure cookies managed by Better Auth. Sign-in is through Google only, so there are no passwords to steal. Suspended accounts can't start a session ([ADR 0024](../adr/0024-blocking-reporting-and-moderation.md)).
+- **Strangers creating accounts:** sign-ups are closed. A new account is only created for an email in `SIGNUP_ALLOWED_EMAILS`, checked in one Better Auth hook where every user is created. With the list empty, nobody new gets in. Existing accounts sign in as normal ([ADR 0041](../adr/0041-closed-sign-ups.md)).
 - **"Act as another user":** every server action takes the user from the session (`requireUser`), never from its arguments.
 - **Fake Stripe events:** the webhook verifies Stripe's signature before reading anything. Even a genuine event is only a prompt: the app fetches the subscription from Stripe itself ([ADR 0028](../adr/0028-premium-payments-and-entitlements.md)).
 - **Fake daily-job calls:** `/api/cron/daily` requires `CRON_SECRET`, compared in constant time.
@@ -80,9 +81,9 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 - **Unwanted attention by gender:** nobody can be shown to people of a gender they aren't open to, whatever a search or checkbox says, so, for example, men can't search for women who only date women ([ADR 0037](../adr/0037-preferences-and-search.md)).
 - **Location:**
   - shifted by a fixed private 400–1,000 m per person, then rounded to about 1 km, so faked positions can only ever measure a point up to a kilometre from home ([ADR 0031](../adr/0031-privacy-hardening-after-review.md))
-  - can change at most 6 times a day
+  - can change at most 30 times a day, with the travel pin counted separately ([ADR 0039](../adr/0039-travel-map.md))
   - shown only as coarse distance labels, sorted by label
-  - travel mode uses city centres ([ADR 0029](../adr/0029-undo-and-travel-mode.md))
+  - a travel pin is snapped to a ~5 km grid before it's stored, and named after the town there, not the exact spot ([ADR 0039](../adr/0039-travel-map.md))
 - **Photos:** never public URLs. Each request is checked against the visibility rule.
 - **Sensitive answers:** shown only with consent, and never used for matching unless shown. Filtering on them requires showing your own, so a filter can't reveal a hidden answer ([ADR 0021](../adr/0021-deeper-filters-and-dealbreakers.md), [ADR 0031](../adr/0031-privacy-hardening-after-review.md)).
 - **"Likes you":** the free count doesn't follow your own filters, so changing them can't reveal who liked you. Premium lists everyone who liked you, and only Premium can open their profiles, so a free user can't test whether someone liked them ([ADR 0036](../adr/0036-likes-you-shows-everyone.md)).
@@ -99,13 +100,13 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 - **Uploads** are capped at 25 megapixels and processed one size at a time. Each person can have at most 10 push devices.
 - **Daily like limit** and a 20-chat cap ([ADR 0013](../adr/0013-likes-limits-and-monetisation.md), [ADR 0025](../adr/0025-closing-chats-instead-of-ghosting.md)).
 - **Size caps:** on webhook bodies, uploads and every text field.
-- **Gap:** there's no protection against floods of new accounts beyond Google's own checks. That's acceptable at this scale. Before launch it needs bot protection (for example, Vercel BotID) on sign-up.
+- **New accounts:** sign-ups are closed to everyone but an allowlist, so nobody else can flood the app with accounts ([ADR 0041](../adr/0041-closed-sign-ups.md)). If sign-ups ever open, they'll need bot protection (for example, Vercel BotID) first.
 
 ### Elevation of privilege
 
 - Every authorization rule is listed in the [rulebook](authorization.md) and tested against every kind of person. Structural tests fail CI if a server action, route or page doesn't check who's asking ([ADR 0033](../adr/0033-authorization-test-suite.md)).
 
-- Moderator and demo-tester rights come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`), checked in both the pages and the actions. Moderators can see a reported person's photos only while a report is open or recently resolved, and a suspension acts on the person named in the report, never an id sent by the form.
+- Moderator and demo-tester rights, and who may sign up, come from server-side email lists (`MODERATOR_EMAILS`, `DEMO_TESTER_EMAILS`, `SIGNUP_ALLOWED_EMAILS`), checked in both the pages and the actions. Moderators can see a reported person's photos only while a report is open or recently resolved, and a suspension acts on the person named in the report, never an id sent by the form.
 - Suspended people's chats are frozen: no reminders, closures or notifications name the people they talked to.
 - Premium is checked in the data layer next to each feature's other rules, not in the UI.
 - Saved contact details are only read for their owner. A shared card carries the sender's saved value, read on the server, and only after each person has sent 3 messages; its link is built from that checked value ([ADR 0040](../adr/0040-contact-sharing.md)).
@@ -121,9 +122,9 @@ Everything from the browser is untrusted: form data, action arguments, ids in UR
 
 | Risk                                                                                                        | Why it's accepted                                                                                             | When it must be fixed            |
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Previews start with a copy of production data                                                               | I'm the only real user                                                                                        | Before anyone else signs up      |
+| Previews start with a copy of production data                                                               | Only a few people I know have accounts, and previews need a Vercel login to open                              | Before sign-ups open             |
 | The CSP allows inline scripts, so an injected one would run (but couldn't load code or send data elsewhere) | Nonces don't reach partially prerendered pages on Vercel ([ADR 0034](../adr/0034-content-security-policy.md)) | If Next.js and Vercel support it |
-| No bot protection on sign-up                                                                                | Google sign-in only, small scale                                                                              | Before launch                    |
+| No bot protection on sign-up                                                                                | Sign-ups are closed to an allowlist ([ADR 0041](../adr/0041-closed-sign-ups.md))                              | Before sign-ups open             |
 | Logs kept for 1 hour (Vercel Hobby)                                                                         | Limits investigation after the fact                                                                           | Before launch (log drain)        |
 
 ## Security review, November 2026

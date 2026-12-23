@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { withoutInvisible } from "@/text/clean";
 
-export { snapToGrid, TRAVEL_GRID } from "./travel-grid";
+export { snapToGrid } from "./travel-grid";
 
 /**
  * Places for travel mode (ADR 0039), looked up with MapTiler's geocoding from the server,
@@ -101,9 +101,9 @@ export async function searchPlaces(query: string): Promise<Place[]> {
 
 /**
  * Which name to show for a dropped pin, best first. MapTiler's "place" is the town or city
- * people know ("Brisbane"), where "municipality" can be a suburb ("Red Hill"). Somewhere a
- * town isn't listed at all, the nearest village is the best there is ("Lemon" for a pin in
- * Hinunangan), which is why a place chosen from search keeps its own name (confirmedName).
+ * people know ("Melbourne"), where "municipality" can be a suburb ("Fitzroy"). Somewhere a
+ * town isn't listed at all, the nearest village is the best there is, which is why a place
+ * chosen from search keeps its own name (confirmedName).
  */
 const NAMING_ORDER = [
   "place",
